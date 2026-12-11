@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ITB Water Refill Finder</title>
+<meta name="description" content="Peta interaktif titik isi ulang air minum di kampus ITB Jatinangor: cari yang terdekat, lihat rute jalan kaki, laporkan kerusakan, dan beri ulasan.">
+<meta name="theme-color" content="#164E41">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+
+<script>
+/* ============================================================
+   KONFIGURASI — ubah bagian ini saja untuk produksi.
+   Kosongkan supabaseUrl/supabaseAnonKey = Mode Demo (data
+   tersimpan di browser perangkat ini saja).
+   Anon key Supabase memang publik; keamanan diatur oleh
+   Row Level Security di supabase/schema.sql.
+   ============================================================ */
+window.WRF_CONFIG = Object.assign({
+  supabaseUrl: "",
+  supabaseAnonKey: "",
+  photoBucket: "wrf-photos",
+  // Routing jalan kaki (OSRM, profil foot) — server publik FOSSGIS.
+  routingUrl: "https://routing.openstreetmap.de/routed-foot",
+  // Titik tengah peta: koordinat GKU 3 dari website awal.
+  campusCenter: [-6.92714, 107.77006],
+  campusZoom: 17,
+  // PIN admin untuk Mode Demo SAJA (tidak aman — hanya untuk prototipe).
+  demoAdminPin: "1234",
+  // Asumsi berat 1 botol PET 600 ml kosong (gram). Ganti dengan hasil timbang sendiri.
+  bottleGrams: 15,
+  bottleMl: 600,
+  walkSpeedMps: 1.25, // ±4,5 km/jam, dipakai hanya untuk estimasi garis lurus
+  contact: { team: "", email: "", instagram: "" }
+}, window.WRF_CONFIG || {});
+</script>
+
+<style>
+/* VOICE: produk digital kampus — tenang, jelas, bisa dipercaya.
+   IDEA: papan petunjuk kampus + aplikasi peta saku.
+   PICTURE: peta interaktif sebagai pusat; hero = kartu peta mini bergaya ilustrasi.
+   COLOUR/TYPE: hijau tua #164E41 dominan, hijau muda pendukung, kuning #F5D75E aksi; Poppins judul, Plus Jakarta Sans teks.
+   LAYOUT: mobile-first, tab bawah di HP, navbar atas di desktop. */
+:root{--g9:#164E41;--g7:#247A58;--g1:#DCEEDB;--g0:#F3F8F1;--y:#F5D75E;--navy:#173D4A;--ink:#10302A;--mut:#56706A;--line:#D3E3D8;--w:#fff;
+--ok:#2E9E5B;--fix:#D98E04;--off:#D64545;--unk:#71847F;--blue:#1E6FD9;--r:18px;--sh:0 1px 2px rgba(16,48,42,.06),0 6px 20px rgba(16,48,42,.07);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--g0);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Poppins,"Plus Jakarta Sans",sans-serif;line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,36px)}h3{font-size:18px}
+a{color:var(--g7)}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;font-weight:700;text-decoration:none;transition:transform .15s,box-shadow .15s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn-y{background:var(--y);color:var(--g9)}.btn-y:hover{box-shadow:0 6px 18px rgba(245,215,94,.45)}
+.btn-g{background:var(--g7);color:#fff}.btn-g:hover{background:var(--g9)}
+.btn-o{background:transparent;border:2px solid currentColor;color:var(--g7)}
+.btn-l{background:var(--w);color:var(--g9);border:1px solid var(--line)}
+.btn-sm{min-height:38px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.card{background:var(--w);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.badge{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;color:#fff}
+.b-aktif{background:var(--ok)}.b-perbaikan{background:var(--fix)}.b-nonaktif{background:var(--off)}.b-belum{background:var(--unk)}
+.muted{color:var(--mut)}.small{font-size:14px}.tiny{font-size:13px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--g1);color:var(--g9);font-size:12.5px;font-weight:700}
+.sim{background:#FFF1C2;color:#7A5A00}
+.page{display:none;padding-bottom:96px}.page.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sec{padding:clamp(28px,5vw,56px) 0}
+.sec-h{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.sec-h p{margin:6px 0 0}
+label{font-weight:600;font-size:15px}
+.field{display:grid;gap:6px;margin-bottom:16px}
+input[type=text],input[type=email],input[type=number],input[type=search],input[type=password],select,textarea{width:100%;min-height:46px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--w);font-size:16px}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--g7);outline:none;box-shadow:0 0 0 3px rgba(36,122,88,.18)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--w);cursor:pointer;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--g9);border-color:var(--g9);color:#fff}
+.grid{display:grid;gap:16px}
+.empty{padding:28px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:var(--r);background:var(--w)}
+.notice{padding:12px 16px;border-radius:12px;background:#EAF2FB;color:#183B63;font-size:14px}
+.warn{background:#FFF4DA;color:#6B4C00}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--navy);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:3000;transition:.25s;max-width:min(92vw,460px);text-align:center}
+#toast.on{opacity:1;transform:translateX(-50%)}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.7S5 10.2 5 14.5a7 7 0 0 0 14 0C19 10.2 12 2.7 12 2.7z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4z"/><path d="M9 4v13M15 6.5v13"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m9 21 2.5-7.5L14 16v5M7 11l3-3.5 3.5 1 2.5 3.5h3M11.5 13.5 13 8.5"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8-8-2z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9L12 3z"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19 13 11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+</svg>
+
+<!-- ============ NAVBAR ============ -->
+<style>
+.top{position:sticky;top:0;z-index:1500;background:var(--g9);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-family:Poppins,sans-serif;font-weight:700;font-size:17px;white-space:nowrap}
+.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--y);display:grid;place-items:center;color:var(--g9)}
+.brand-mark svg{width:20px;height:20px;fill:var(--g9);stroke:none}
+.toplinks{display:flex;gap:4px;margin-left:auto}
+.toplinks a{color:#d9ebe1;text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:600;font-size:15px;white-space:nowrap}
+.toplinks a:hover{background:rgba(255,255,255,.08);color:#fff}
+.toplinks a.on{background:rgba(255,255,255,.14);color:#fff}
+#modeBadge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--y);color:var(--g9);white-space:nowrap}
+.tabbar{display:none}
+@media(max-width:900px){
+ .toplinks{display:none}#modeBadge{margin-left:auto}
+ .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:1600;background:var(--w);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .tabbar a,.tabbar button{display:grid;justify-items:center;gap:2px;padding:6px 0;color:var(--mut);text-decoration:none;font-size:11.5px;font-weight:700;background:none;border:0;cursor:pointer;min-height:48px}
+ .tabbar .on{color:var(--g9)}
+ .tabbar .on svg{stroke:var(--g7)}
+}
+#moreMenu{position:fixed;right:10px;bottom:84px;z-index:1700;display:none;min-width:210px;padding:8px}
+#moreMenu.on{display:grid}
+#moreMenu a{padding:12px 14px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600}
+#moreMenu a:hover{background:var(--g0)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#beranda"><span class="brand-mark"><svg><use href="#i-drop"/></svg></span>Water Refill Finder</a>
+    <nav class="toplinks" aria-label="Navigasi utama">
+      <a href="#beranda" data-nav="beranda">Beranda</a>
+      <a href="#peta" data-nav="peta">Peta</a>
+      <a href="#direktori" data-nav="direktori">Direktori</a>
+      <a href="#lapor" data-nav="lapor">Lapor</a>
+      <a href="#ulasan" data-nav="ulasan">Ulasan</a>
+      <a href="#dampak" data-nav="dampak">Dampak</a>
+      <a href="#tentang" data-nav="tentang">Tentang</a>
+    </nav>
+    <span id="modeBadge" title="Sumber data">Mode Demo</span>
+  </div>
+</header>
+<nav class="tabbar" aria-label="Navigasi bawah">
+  <a href="#beranda" data-nav="beranda"><svg class="i"><use href="#i-home"/></svg>Beranda</a>
+  <a href="#peta" data-nav="peta"><svg class="i"><use href="#i-map"/></svg>Peta</a>
+  <a href="#direktori" data-nav="direktori"><svg class="i"><use href="#i-list"/></svg>Direktori</a>
+  <a href="#lapor" data-nav="lapor"><svg class="i"><use href="#i-alert"/></svg>Lapor</a>
+  <button type="button" id="moreBtn" aria-expanded="false" aria-controls="moreMenu"><svg class="i"><use href="#i-more"/></svg>Lainnya</button>
+</nav>
+<div id="moreMenu" class="card" role="menu">
+  <a href="#ulasan" role="menuitem">Ulasan &amp; Rating</a>
+  <a href="#dampak" role="menuitem">Dampak Lingkungan</a>
+  <a href="#lacak" role="menuitem">Lacak Laporan</a>
+  <a href="#tentang" role="menuitem">Tentang Kami</a>
+  <a href="#admin" role="menuitem">Admin</a>
+</div>
+
+<main>
+<!-- ============ BERANDA ============ -->
+<style>
+.hero{background:linear-gradient(135deg,var(--g9) 0%,var(--g7) 70%,#3E9A5C 100%);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:clamp(36px,6vw,72px);padding-bottom:clamp(36px,6vw,72px)}
+.eyebrow{font-weight:700;color:#BFE3CB;font-size:14px;margin:0 0 10px}
+.hero h1{font-size:clamp(36px,6.2vw,64px);font-weight:800;letter-spacing:-.01em}
+.tagline{font-family:Poppins,sans-serif;color:var(--y);font-size:clamp(20px,2.6vw,28px);font-weight:700;margin:12px 0 14px}
+.hero p.lead{max-width:34em;color:#E6F3EA;font-size:17px;margin:0 0 24px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero .btn-o{color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:28px;max-width:520px}
+.stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-family:Poppins,sans-serif;font-size:26px;line-height:1.1}
+.stat span{font-size:13px;color:#D3EADB}
+.hero-art{width:100%;max-width:460px;justify-self:end;filter:drop-shadow(0 18px 30px rgba(0,0,0,.25))}
+.ben{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ben .card{padding:22px}
+.ben .ico{width:46px;height:46px;border-radius:14px;background:var(--g1);color:var(--g9);display:grid;place-items:center;margin-bottom:14px}
+.ben h3{margin-bottom:6px}
+.ben p{margin:0;color:var(--mut)}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:0}
+.steps li{position:relative;padding:20px 20px 20px 66px;background:var(--w);border-radius:var(--r);border:1px solid var(--line)}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:18px;top:18px;width:34px;height:34px;border-radius:50%;background:var(--y);color:var(--g9);font:700 17px/34px Poppins,sans-serif;text-align:center}
+@media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.hero-art{justify-self:center;max-width:360px;order:-1;margin-bottom:-8px}.ben,.steps{grid-template-columns:1fr}}
+@media(max-width:420px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:10px}.stat b{font-size:21px}}
+</style>
+<section class="page" id="p-beranda" data-page="beranda">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Jatinangor · Kampus ITB</p>
+        <h1>ITB Water Refill Finder</h1>
+        <p class="tagline">Find. Refill. Repeat.</p>
+        <p class="lead">Temukan titik isi ulang air minum terdekat di kampus ITB Jatinangor, lihat rute jalan kakinya, dan bantu jaga fasilitasnya tetap berfungsi.</p>
+        <div class="hero-cta">
+          <a class="btn btn-y" href="#peta" id="ctaFind"><svg class="i"><use href="#i-loc"/></svg>Cari Water Refill</a>
+          <a class="btn btn-o" href="#lapor">Lapor Kerusakan</a>
+        </div>
+        <div class="stats" aria-live="polite">
+          <div class="stat"><b id="stTotal">–</b><span>titik terdata</span></div>
+          <div class="stat"><b id="stMapped">–</b><span>sudah di peta</span></div>
+          <div class="stat"><b id="stOpen">–</b><span>laporan aktif</span></div>
+        </div>
+      </div>
+      <svg class="hero-art" viewBox="0 0 440 380" role="img" aria-label="Ilustrasi peta kampus dengan rute menuju titik isi ulang air">
+        <defs>
+          <linearGradient id="hg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9F5E6"/><stop offset="1" stop-color="#CFE7CF"/></linearGradient>
+          <linearGradient id="hg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FA0F0"/><stop offset="1" stop-color="#1E6FD9"/></linearGradient>
+        </defs>
+        <rect x="20" y="30" width="400" height="320" rx="28" fill="url(#hg1)"/>
+        <rect x="20" y="30" width="400" height="320" rx="28" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>
+        <path d="M20 250 C120 230 170 300 260 270 S380 190 420 210" stroke="#F5D75E" stroke-width="16" fill="none" stroke-linecap="round"/>
+        <path d="M150 30 C160 120 120 190 150 350" stroke="#F5D75E" stroke-width="12" fill="none"/>
+        <g fill="#fff" stroke="#B8D3BC" stroke-width="2">
+          <rect x="190" y="70" width="70" height="46" rx="8"/><rect x="280" y="64" width="96" height="58" rx="8"/>
+          <rect x="190" y="140" width="56" height="70" rx="8"/><rect x="270" y="150" width="60" height="44" rx="8"/>
+          <rect x="44" y="90" width="80" height="54" rx="8"/><rect x="50" y="170" width="70" height="40" rx="8"/>
+          <rect x="300" y="280" width="90" height="46" rx="8"/>
+        </g>
+        <ellipse cx="80" cy="300" rx="44" ry="26" fill="#9FD0F2"/>
+        <g fill="#7DBE86"><circle cx="355" cy="226" r="14"/><circle cx="380" cy="244" r="11"/><circle cx="62" cy="240" r="12"/><circle cx="240" cy="320" r="12"/></g>
+        <path d="M96 196 C130 230 200 230 218 196 S262 140 300 132" stroke="#173D4A" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" fill="none"/>
+        <circle cx="96" cy="196" r="14" fill="#1E6FD9" fill-opacity=".2"/><circle cx="96" cy="196" r="7" fill="#1E6FD9" stroke="#fff" stroke-width="3"/>
+        <g transform="translate(300 132)">
+          <path d="M0-50C0-50-24-22-24-8a24 24 0 0 0 48 0C24-22 0-50 0-50z" fill="url(#hg2)" stroke="#fff" stroke-width="4"/>
+          <path d="M-8-6a9 9 0 0 0 9 9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(352 300)">
+          <rect x="-22" y="-62" width="44" height="80" rx="12" fill="#F5D75E" stroke="#fff" stroke-width="3"/>
+          <rect x="-16" y="-76" width="32" height="16" rx="5" fill="#164E41"/>
+          <path d="M-14-20h28" stroke="#164E41" stroke-width="3" stroke-opacity=".35"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><div><h2>Kenapa pakai Water Refill Finder?</h2></div></div>
+    <div class="ben">
+      <div class="card"><div class="ico"><svg class="i"><use href="#i-loc"/></svg></div><h3>Terdekat dalam sekali ketuk</h3><p>Aktifkan lokasi, lalu daftar titik refill langsung diurutkan dari yang paling dekat, lengkap dengan jarak dan waktu jalan kaki.</p></div>
+      <div class="card"><div class="ico"><svg class="i"><use href="#i-check"/></svg></div><h3>Tahu kondisinya sebelum jalan</h3><p>Status Aktif, Dalam Perbaikan, atau Tidak Aktif diperbarui pengelola dari laporan mahasiswa.</p></div>
+      <div class="card"><div class="ico"><svg class="i"><use href="#i-leaf"/></svg></div><h3>Kurangi botol sekali pakai</h3><p>Setiap isi ulang yang kamu catat ikut menghitung botol plastik yang berhasil dihindari bersama.</p></div>
+    </div>
+  </div></div>
+
+  <div class="sec" style="padding-top:0"><div class="wrap">
+    <div class="sec-h"><h2>Cara pakai</h2></div>
+    <ol class="steps">
+      <li><h3>Cari titik</h3><p class="muted small" style="margin:6px 0 0">Buka Peta dan ketuk "Gunakan Lokasi Saya", atau pilih titik awal manual.</p></li>
+      <li><h3>Cek status &amp; rute</h3><p class="muted small" style="margin:6px 0 0">Pilih lokasi untuk melihat status, foto, jarak, dan garis rute jalan kaki.</p></li>
+      <li><h3>Isi tumbler</h3><p class="muted small" style="margin:6px 0 0">Ada masalah? Laporkan dari halaman lokasi. Kamu dapat nomor tiket untuk dilacak.</p></li>
+    </ol>
+  </div></div>
+</section>
+
+<!-- ============ PETA ============ -->
+<style>
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100dvh - 64px)}
+#map{position:relative;background:#DDE9DE;z-index:1}
+.mapfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut)}
+.mapctl{position:absolute;z-index:800;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.mapctl .btn{pointer-events:auto;box-shadow:var(--sh)}
+.pickbar{position:absolute;z-index:850;left:12px;right:12px;bottom:16px;display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:var(--navy);color:#fff;border-radius:14px;box-shadow:var(--sh)}
+.pickbar.on{display:flex}.pickbar span{flex:1 1 180px;font-weight:600;font-size:14px}
+.panel{background:var(--w);border-left:1px solid var(--line);overflow-y:auto;padding:18px 18px 110px}
+.panel h2{font-size:22px}
+.locstate{margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--g0);font-size:14px}
+.st-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--w);cursor:pointer;margin-bottom:10px;transition:border-color .15s,box-shadow .15s}
+.st-item:hover{border-color:#A9CDB6;box-shadow:var(--sh)}
+.st-item[aria-current=true]{border-color:var(--blue);box-shadow:0 0 0 2px rgba(30,111,217,.2)}
+.st-ico{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.st-ico svg{width:20px;height:20px;fill:#fff;stroke:none}
+.st-name{font-weight:700;line-height:1.3}
+.st-meta{font-size:13.5px;color:var(--mut);margin-top:2px}
+.dist b{font-weight:700;color:var(--ink)}
+.rank{font:700 13px Poppins,sans-serif;color:var(--g7)}
+.detail .ph{aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,var(--g1),#C2E0C9);display:grid;place-items:center;color:var(--g9);margin:12px 0}
+.detail .ph img{width:100%;height:100%;object-fit:cover}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:14px 0}
+.kv div{background:var(--g0);border-radius:12px;padding:10px 12px}
+.kv small{display:block;color:var(--mut);font-size:12.5px;font-weight:600}
+.kv b{font-size:17px}
+.steplist{list-style:none;padding:0;margin:10px 0 0;border-left:3px solid var(--g1);padding-left:14px}
+.steplist li{padding:6px 0;font-size:14.5px}
+.steplist li.cur{font-weight:700;color:var(--g9)}
+.navbox{padding:14px;border-radius:14px;background:var(--navy);color:#fff;margin:12px 0;display:none}
+.navbox.on{display:block}
+.navbox b{font-size:19px;font-family:Poppins,sans-serif}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.u-dot{width:20px;height:20px;border-radius:50%;background:var(--blue);border:4px solid #fff;box-shadow:0 0 0 6px rgba(30,111,217,.25),0 2px 6px rgba(0,0,0,.3)}
+.u-dot.man{background:#173D4A;box-shadow:0 0 0 6px rgba(23,61,74,.25),0 2px 6px rgba(0,0,0,.3)}
+.mk{width:38px;height:46px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3));transition:transform .2s}
+.mk.sel{transform:scale(1.25) translateY(-4px)}
+.mk-lbl{position:absolute;left:50%;top:13px;transform:translateX(-50%);font:700 11px Poppins,sans-serif;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+@media(max-width:900px){
+ .mapwrap{grid-template-columns:1fr;height:auto}
+ #map{height:56dvh;min-height:340px}
+ .panel{border-left:0;overflow:visible;padding:16px 16px 40px}
+}
+@media(min-width:901px){#p-peta{padding-bottom:0}}
+</style>
+<section class="page" id="p-peta" data-page="peta">
+  <div class="mapwrap">
+    <div id="map" role="region" aria-label="Peta interaktif kampus ITB Jatinangor">
+      <div class="mapctl">
+        <button class="btn btn-y btn-sm" id="btnLocate" type="button"><svg class="i"><use href="#i-loc"/></svg>Gunakan Lokasi Saya</button>
+        <button class="btn btn-l btn-sm" id="btnManual" type="button"><svg class="i"><use href="#i-pin"/></svg>Pilih titik awal</button>
+      </div>
+      <div class="pickbar" id="pickbar" role="status"><span id="pickText">Ketuk peta untuk memilih titik.</span><button class="btn btn-y btn-sm" id="pickSave" type="button" disabled>Simpan</button><button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff" id="pickCancel" type="button">Batal</button></div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<!-- ============ DIREKTORI ============ -->
+<style>
+.dir{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.dcard{overflow:hidden;display:flex;flex-direction:column}
+.dcard .ph{aspect-ratio:16/10;background:linear-gradient(135deg,var(--g1),#C2E0C9);display:grid;place-items:center;color:var(--g9);position:relative}
+.dcard .ph img{width:100%;height:100%;object-fit:cover}
+.dcard .ph .badge{position:absolute;top:12px;right:12px}
+.dcard .ph .code{position:absolute;top:12px;left:12px;background:var(--w);color:var(--g9);font:700 13px Poppins,sans-serif;padding:3px 9px;border-radius:8px}
+.dcard .bd{padding:16px;display:grid;gap:8px;flex:1}
+.dcard dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:4px 0;font-size:14px}
+.dcard dt{color:var(--mut)}.dcard dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.dcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.stars{color:#E2A400;letter-spacing:1px;white-space:nowrap}
+</style>
+<section class="page" id="p-direktori" data-page="direktori">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h">
+      <div><h2>Direktori Water Refill</h2><p class="muted">Semua titik isi ulang yang terdata di kampus ITB Jatinangor.</p></div>
+      <input type="search" id="dirSearch" placeholder="Cari nama atau gedung…" aria-label="Cari lokasi" style="max-width:300px">
+    </div>
+    <div class="chips" id="dirFilter" role="group" aria-label="Filter status" style="margin-bottom:18px"></div>
+    <div class="grid dir" id="dirList"></div>
+    <p class="notice" style="margin-top:20px" id="dirNote"></p>
+  </div></div>
+</section>
+
+<!-- ============ LAPOR + LACAK ============ -->
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:24px;align-items:start}
+.formcard{padding:clamp(18px,3vw,28px)}
+.cat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cat label{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-weight:600;font-size:14.5px;background:var(--w)}
+.cat input{accent-color:var(--g7);width:18px;height:18px}
+.cat label:has(input:checked){border-color:var(--g7);background:var(--g0)}
+.upl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.upl img{width:84px;height:84px;object-fit:cover;border-radius:12px}
+.ok-box{padding:22px;border-radius:var(--r);background:var(--g9);color:#fff}
+.ticket{font:800 clamp(24px,5vw,32px) Poppins,sans-serif;color:var(--y);letter-spacing:.02em;overflow-wrap:anywhere}
+.tl{list-style:none;padding:0;margin:16px 0 0}
+.tl li{position:relative;padding:0 0 18px 34px}
+.tl li::before{content:"";position:absolute;left:8px;top:22px;bottom:0;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl .dot{position:absolute;left:0;top:2px;width:18px;height:18px;border-radius:50%;background:var(--line);border:3px solid var(--w);box-shadow:0 0 0 1px var(--line)}
+.tl li.done .dot{background:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+.tl li.rej .dot{background:var(--off);box-shadow:0 0 0 1px var(--off)}
+.tl li.done b,.tl li.rej b{color:var(--ink)}
+.tl b{color:var(--mut)}
+.myt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+@media(max-width:420px){.cat{grid-template-columns:1fr}}
+</style>
+<section class="page" id="p-lapor" data-page="lapor">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><div><h2>Laporkan Fasilitas Bermasalah</h2><p class="muted">Laporan diverifikasi pengelola. Kamu akan mendapat nomor tiket untuk melacak penanganannya.</p></div></div>
+    <div class="two">
+      <div class="card formcard">
+        <form id="reportForm" novalidate>
+          <div class="field"><label for="rStation">Lokasi water refill *</label><select id="rStation" required></select></div>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 16px"><legend style="font-weight:600;margin-bottom:6px">Jenis masalah *</legend><div class="cat" id="rCats"></div></fieldset>
+          <div class="field"><label for="rDesc">Deskripsi masalah *</label><textarea id="rDesc" required maxlength="1000" placeholder="Contoh: tombol air dingin ditekan tapi air tidak keluar sejak pagi."></textarea></div>
+          <div class="field"><span style="font-weight:600">Foto bukti (opsional)</span>
+            <div class="upl"><label class="btn btn-l btn-sm" for="rPhoto"><svg class="i"><use href="#i-cam"/></svg>Pilih foto</label><input type="file" id="rPhoto" accept="image/*" hidden><img id="rPrev" alt="Pratinjau foto" hidden><button type="button" class="btn btn-sm btn-l" id="rPhotoDel" hidden>Hapus</button></div>
+          </div>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px">
+            <div class="field"><label for="rName">Nama pelapor (opsional)</label><input type="text" id="rName" maxlength="80" autocomplete="name"></div>
+            <div class="field"><label for="rContact">Kontak (opsional)</label><input type="text" id="rContact" maxlength="120" placeholder="Email / WhatsApp"></div>
+          </div>
+          <p class="tiny muted" style="margin:-4px 0 16px">Kontak hanya terlihat oleh pengelola, dipakai jika perlu konfirmasi.</p>
+          <p class="notice warn" id="rErr" hidden></p>
+          <button class="btn btn-g" type="submit" id="rSubmit" style="width:100%">Kirim Laporan</button>
+        </form>
+        <div id="reportOk" hidden></div>
+      </div>
+      <div id="lacak" class="card formcard">
+        <h3 style="font-size:21px">Lacak laporan</h3>
+        <p class="muted small" style="margin:6px 0 14px">Masukkan nomor tiket, contoh WRF-261211-K7QM.</p>
+        <form id="trackForm" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="trackId" placeholder="WRF-XXXXXX-XXXX" aria-label="Nomor tiket" style="flex:1 1 180px;text-transform:uppercase" autocomplete="off">
+          <button class="btn btn-g" type="submit">Lacak</button>
+        </form>
+        <div class="myt" id="myTickets"></div>
+        <div id="trackOut"></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ ULASAN ============ -->
+<style>
+.rv-sum{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:22px;align-items:center}
+.big{font:800 54px/1 Poppins,sans-serif;color:var(--g9)}
+.bar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar .tr{height:10px;border-radius:99px;background:var(--g1);overflow:hidden}.bar .tr i{display:block;height:100%;background:var(--g7);border-radius:99px}
+.bar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar span:last-child{text-align:right;white-space:nowrap}
+.rv-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.rv{padding:18px;display:grid;gap:8px}
+.rv .who{display:flex;align-items:center;gap:10px}
+.av{width:38px;height:38px;border-radius:50%;background:var(--g1);color:var(--g9);display:grid;place-items:center;font:700 15px Poppins,sans-serif;flex:none}
+.rv p{margin:0}
+.rv img{width:100%;max-height:200px;object-fit:cover;border-radius:12px}
+.starpick{display:flex;gap:4px}
+.starpick button{width:44px;height:44px;border:0;background:none;cursor:pointer;color:#C9D6CF;padding:6px}
+.starpick button svg{width:30px;height:30px;fill:currentColor;stroke:none}
+.starpick button.on{color:#E2A400}
+@media(max-width:700px){.rv-sum{grid-template-columns:1fr}}
+</style>
+<section class="page" id="p-ulasan" data-page="ulasan">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><div><h2>Ulasan Mahasiswa</h2><p class="muted">Ulasan tampil setelah dimoderasi pengelola.</p></div><a class="btn btn-y" href="#tulis-ulasan">Tulis ulasan</a></div>
+    <div class="card rv-sum" id="rvSummary"></div>
+    <div class="sec-h" style="margin-top:28px"><h3 style="font-size:22px">Testimoni terbaru</h3><select id="rvFilter" aria-label="Filter lokasi ulasan" style="max-width:260px"></select></div>
+    <div class="grid rv-grid" id="rvList"></div>
+    <div class="card formcard" id="tulis-ulasan" style="margin-top:32px;max-width:720px">
+      <h3 style="font-size:21px;margin-bottom:14px">Tulis ulasan</h3>
+      <form id="reviewForm" novalidate>
+        <div class="field"><label for="vStation">Lokasi fasilitas *</label><select id="vStation"></select></div>
+        <div class="field"><span style="font-weight:600">Rating *</span><div class="starpick" id="starpick" role="radiogroup" aria-label="Rating 1 sampai 5"></div></div>
+        <div class="field"><label for="vText">Pengalamanmu *</label><textarea id="vText" maxlength="600" placeholder="Airnya dingin dan antrean cepat…"></textarea></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px;align-items:end">
+          <div class="field"><label for="vName">Nama</label><input type="text" id="vName" maxlength="60" placeholder="Kosongkan untuk anonim"></div>
+          <div class="field"><span style="font-weight:600">Foto (opsional)</span><div class="upl"><label class="btn btn-l btn-sm" for="vPhoto"><svg class="i"><use href="#i-cam"/></svg>Pilih foto</label><input type="file" id="vPhoto" accept="image/*" hidden><img id="vPrev" alt="Pratinjau" hidden></div></div>
+        </div>
+        <p class="notice warn" id="vErr" hidden></p>
+        <button class="btn btn-g" type="submit">Kirim ulasan</button>
+      </form>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ DAMPAK ============ -->
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{padding:18px}
+.kpi b{display:block;font:800 clamp(26px,4vw,36px)/1.1 Poppins,sans-serif;color:var(--g9)}
+.kpi span{font-size:14px;color:var(--mut)}
+.fig{position:relative;height:260px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.logbox{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.logbox .field{margin:0;flex:1 1 180px}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="page" id="p-dampak" data-page="dampak">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><div><h2>Dampak Lingkungan</h2><p class="muted" id="impLead">Dihitung dari isi ulang yang dicatat pengguna website ini.</p></div></div>
+    <div class="kpis">
+      <div class="card kpi"><b id="kRefill">0</b><span>isi ulang tercatat</span></div>
+      <div class="card kpi"><b id="kLiter">0</b><span>liter air diisi ulang</span></div>
+      <div class="card kpi"><b id="kBottle">0</b><span>botol 600 ml dihindari</span></div>
+      <div class="card kpi"><b id="kPlastic">0</b><span>plastik dihindari (estimasi)</span></div>
+    </div>
+    <div class="card formcard" style="margin-top:16px">
+      <h3>Baru isi ulang? Catat di sini</h3>
+      <p class="muted small" style="margin:4px 0 14px">Satu ketuk menambah data dampak bersama. Tidak perlu login.</p>
+      <div class="logbox">
+        <div class="field"><label for="lStation">Lokasi</label><select id="lStation"></select></div>
+        <div class="field"><label for="lVol">Volume tumbler</label><select id="lVol"><option value="350">350 ml</option><option value="500">500 ml</option><option value="600" selected>600 ml</option><option value="750">750 ml</option><option value="1000">1 liter</option></select></div>
+        <button class="btn btn-y" id="lBtn" type="button"><svg class="i"><use href="#i-drop"/></svg>Catat isi ulang</button>
+      </div>
+    </div>
+    <div class="card formcard" style="margin-top:16px">
+      <h3>Kontribusi per lokasi</h3>
+      <div id="perStation" style="margin-top:10px"></div>
+    </div>
+    <div class="card formcard" style="margin-top:16px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <h3>Tren isi ulang mingguan <span class="tag sim">Data Simulasi</span></h3>
+      </div>
+      <p class="muted small" style="margin:6px 0 10px">Contoh tampilan grafik untuk demonstrasi. Angka ini <b>bukan</b> statistik penggunaan kampus. Grafik akan memakai data nyata setelah ada pencatatan minimal 4 minggu.</p>
+      <div class="fig" id="simFig"><svg id="simSvg" role="img" aria-label="Grafik batang data simulasi isi ulang per minggu"></svg></div>
+    </div>
+    <p class="tiny muted" style="margin-top:14px" id="impAssume"></p>
+  </div></div>
+</section>
+
+<!-- ============ TENTANG ============ -->
+<style>
+.about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.about .card{padding:22px}
+.about h3{margin-bottom:8px}
+.about p,.about li{color:var(--mut)}
+@media(max-width:800px){.about{grid-template-columns:1fr}}
+</style>
+<section class="page" id="p-tentang" data-page="tentang">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><h2>Tentang ITB Water Refill Finder</h2></div>
+    <div class="about">
+      <div class="card"><h3>Latar belakang</h3><p>Kampus ITB Jatinangor sudah memiliki beberapa titik isi ulang air minum, tetapi lokasinya tersebar di dalam gedung dan tidak mudah ditemukan, terutama oleh mahasiswa baru. Banyak yang akhirnya membeli air kemasan sekali pakai.</p></div>
+      <div class="card"><h3>Tujuan</h3><ul style="margin:0;padding-left:20px"><li>Memudahkan mahasiswa menemukan titik refill terdekat yang berfungsi.</li><li>Mempercepat perbaikan fasilitas lewat laporan yang tercatat.</li><li>Mengurangi sampah botol plastik sekali pakai di kampus.</li></ul></div>
+      <div class="card"><h3>Sumber data</h3><ul style="margin:0;padding-left:20px"><li>Daftar 6 lokasi dari website awal proyek.</li><li>Brosur peta kampus resmi: fasilitas nomor 25 "Water refill".</li><li>Peta dasar © kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</li><li>Rute jalan kaki: OSRM via routing.openstreetmap.de (FOSSGIS).</li></ul></div>
+      <div class="card"><h3>Pengelola &amp; kontak</h3><div id="contactBox"></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ============ ADMIN ============ -->
+<style>
+.adm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.adm-item{padding:16px;display:grid;gap:10px}
+.adm-item header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.adm-item img{max-width:220px;border-radius:10px}
+.adm-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.adm-row .field{margin:0}
+</style>
+<section class="page" id="p-admin" data-page="admin">
+  <div class="sec"><div class="wrap">
+    <div class="sec-h"><div><h2>Dashboard Admin</h2><p class="muted">Kelola laporan, moderasi ulasan, dan perbarui data fasilitas.</p></div><button class="btn btn-l btn-sm" id="admLogout" type="button" hidden>Keluar</button></div>
+    <div id="admLogin" class="card formcard" style="max-width:440px"></div>
+    <div id="admBody" hidden>
+      <div class="adm-tabs chips" id="admTabs" role="tablist"></div>
+      <div id="admPanel" class="grid"></div>
+    </div>
+  </div></div>
+</section>
+</main>
+
+<style>
+.foot{background:var(--navy);color:#C9DCD5;padding:36px 0 120px;font-size:14px}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between}
+.foot a{color:#fff}
+.foot b{color:#fff;font-family:Poppins,sans-serif;font-size:16px}
+@media(min-width:901px){.foot{padding-bottom:36px}}
+body.mapmode .foot{display:none}
+</style>
+<footer class="foot">
+  <div class="wrap">
+    <div><b>ITB Water Refill Finder</b><br>Find. Refill. Repeat. · Kampus ITB Jatinangor<br><span id="footData"></span></div>
+    <div><a href="#lacak">Lacak laporan</a> · <a href="#tentang">Tentang</a> · <a href="#admin">Admin</a><br>Peta © kontributor OpenStreetMap · Rute: OSRM/FOSSGIS</div>
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const C = window.WRF_CONFIG;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ico = (id, cls = "i") => `<svg class="${cls}"><use href="#${id}"/></svg>`;
+const toast = (m, ms = 2600) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), ms); };
+const fmtDate = d => new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+const fmtDT = d => new Date(d).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtDist = m => m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+const fmtMin = s => `${Math.max(1, Math.round(s / 60))} mnt`;
+const nf = n => Number(n).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+/* ---------- Domain ---------- */
+const STATUS = {
+  aktif: { label: "Aktif", color: "#2E9E5B", icon: "i-check" },
+  perbaikan: { label: "Dalam Perbaikan", color: "#D98E04", icon: "i-alert" },
+  nonaktif: { label: "Tidak Aktif", color: "#D64545", icon: "i-x" },
+  belum: { label: "Belum Diverifikasi", color: "#71847F", icon: "i-drop" }
+};
+const RSTATUS = { menunggu: "Menunggu Verifikasi", ditangani: "Sedang Ditangani", selesai: "Selesai", ditolak: "Ditolak" };
+const CATS = ["Mesin tidak berfungsi", "Air tidak keluar", "Kualitas air bermasalah", "Keran rusak", "Area fasilitas kotor", "Masalah lainnya"];
+const MACHINE_CATS = CATS.slice(0, 4);
+
+/* Data awal: 6 lokasi dari website awal (Canva). Koordinat hanya diisi
+   jika sudah ada sumbernya — GKU 3 tercantum di website awal. Lokasi lain
+   diisi admin (GPS di lokasi / ketuk peta) atau langsung di sini. */
+const SEED_VERSION = 1;
+const SEED = [
+  { id: "D1", name: "Water Refill Gedung FTI", building: "Gedung FTI", floor: "Lantai 1", lat: null, lng: null },
+  { id: "D2", name: "Dispenser Gedung B", building: "Gedung B", floor: "Lantai 2", lat: null, lng: null },
+  { id: "D3", name: "Water Refill GKU 3", building: "GKU 3", floor: "Lantai 1", lat: -6.92714, lng: 107.77006, coord_source: "Website awal" },
+  { id: "D4", name: "Dispenser Musala Al-Wasath", building: "Musala Al-Wasath", floor: "Lantai 1", lat: null, lng: null },
+  { id: "D5", name: "Water Refill KOICA", building: "Gedung KOICA", floor: "Lantai 1", lat: null, lng: null },
+  { id: "D6", name: "Water Refill Plaza Utama", building: "Plaza Utama", floor: "Lantai 1", lat: null, lng: null }
+].map(s => Object.assign({ status: "belum", notes: "", water_types: "", hours: "", photo_url: "", coord_source: s.lat != null ? s.coord_source : "", updated_at: null }, s));
+
+/* ---------- Penyimpanan: Demo (localStorage) ---------- */
+const mem = {};
+const ls = {
+  get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : (mem[k] ?? null); } catch { return mem[k] ?? null; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const LocalStore = {
+  kind: "demo",
+  key: t => "wrf:v1:" + t,
+  async init() {
+    let st = ls.get(this.key("stations"));
+    const ver = ls.get(this.key("seedver"));
+    if (!st) st = SEED.map(s => ({ ...s }));
+    else if (ver !== SEED_VERSION) {
+      st = SEED.map(seed => { const old = st.find(x => x.id === seed.id); if (!old) return { ...seed }; return { ...seed, ...old, lat: old.lat ?? seed.lat, lng: old.lng ?? seed.lng, coord_source: old.lat != null ? old.coord_source : seed.coord_source }; })
+        .concat(st.filter(x => !SEED.some(s => s.id === x.id)));
+    }
+    ls.set(this.key("stations"), st); ls.set(this.key("seedver"), SEED_VERSION);
+  },
+  async all(t) { return ls.get(this.key(t)) || []; },
+  async add(t, row) { const a = await this.all(t); a.push(row); if (!ls.set(this.key(t), a)) throw new Error("Penyimpanan perangkat penuh. Coba tanpa foto."); return row; },
+  async patch(t, id, p) { const a = await this.all(t); const i = a.findIndex(x => x.id === id); if (i < 0) throw new Error("Data tidak ditemukan"); a[i] = { ...a[i], ...p }; if (!ls.set(this.key(t), a)) throw new Error("Penyimpanan perangkat penuh."); return a[i]; },
+  async track(id) { return (await this.all("reports")).find(r => r.id === id) || null; },
+  async photo(dataUrl) { return dataUrl; },
+  async login(pin) { return pin === C.demoAdminPin; },
+  async logout() {},
+  async reset() { ["stations", "reports", "reviews", "refills", "seedver"].forEach(t => { try { localStorage.removeItem(this.key(t)); } catch {} delete mem[this.key(t)]; }); await this.init(); }
+};
+
+/* ---------- Penyimpanan: Supabase (produksi) ---------- */
+const SupaStore = {
+  kind: "supabase", sb: null,
+  async init() {
+    await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; s.onload = ok; s.onerror = () => no(new Error("Gagal memuat Supabase")); document.head.appendChild(s); });
+    this.sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey);
+  },
+  async all(t) {
+    const order = t === "stations" ? "id" : "created_at";
+    const { data, error } = await this.sb.from(t).select("*").order(order, { ascending: t === "stations" });
+    if (error) { if (t === "reports") return []; throw error; } return data || [];
+  },
+  async add(t, row) { const { error } = await this.sb.from(t).insert(row); if (error) throw error; return row; },
+  async patch(t, id, p) { const { data, error } = await this.sb.from(t).update(p).eq("id", id).select().single(); if (error) throw error; return data; },
+  async track(id) { const { data, error } = await this.sb.rpc("track_report", { ticket: id }); if (error) throw error; return (data && data[0]) || null; },
+  async photo(dataUrl, folder) {
+    const blob = await (await fetch(dataUrl)).blob(); const path = `${folder}/${uid()}.jpg`;
+    const { error } = await this.sb.storage.from(C.photoBucket).upload(path, blob, { contentType: "image/jpeg" }); if (error) throw error;
+    return this.sb.storage.from(C.photoBucket).getPublicUrl(path).data.publicUrl;
+  },
+  async login(email, pass) { const { error } = await this.sb.auth.signInWithPassword({ email, password: pass }); if (error) return false; const { data } = await this.sb.rpc("is_admin"); return !!data; },
+  async logout() { await this.sb.auth.signOut(); }
+};
+
+let Store = (C.supabaseUrl && C.supabaseAnonKey) ? SupaStore : LocalStore;
+
+/* ---------- State ---------- */
+const S = {
+  stations: [], reports: [], reviews: [], refills: [],
+  user: null,          // {lat,lng,acc,src:'gps'|'manual'}
+  route: {},           // id -> {dist,dur} dari routing
+  routeOK: null,       // true/false/null
+  sel: null, filter: "terdekat", dirFilter: "semua",
+  active: null,        // {id, geo, dist, dur, steps}
+  nav: { watch: null }, admin: false, admTab: "laporan", pick: null
+};
+const myTickets = () => ls.get("wrf:mytickets") || [];
+
+/* ---------- Geo ---------- */
+const hav = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180; const dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const hasXY = s => s && s.lat != null && s.lng != null && !isNaN(s.lat) && !isNaN(s.lng);
+const straight = s => (S.user && hasXY(s)) ? hav(S.user, s) : null;
+async function fetchT(url, ms = 9000) { const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms); try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function routeTable() {
+  const pts = S.stations.filter(hasXY); S.route = {};
+  if (!S.user || !pts.length) return;
+  const coords = [S.user, ...pts].map(p => `${p.lng},${p.lat}`).join(";");
+  try {
+    const j = await fetchT(`${C.routingUrl}/table/v1/foot/${coords}?sources=0&annotations=distance,duration`);
+    if (j.code !== "Ok") throw new Error(j.code);
+    pts.forEach((p, i) => { const d = j.distances?.[0]?.[i + 1], t = j.durations?.[0]?.[i + 1]; if (d != null && t != null) S.route[p.id] = { dist: d, dur: t }; });
+    S.routeOK = true;
+  } catch (e) { S.routeOK = false; }
+}
+async function routeTo(st) {
+  const u = S.user;
+  const j = await fetchT(`${C.routingUrl}/route/v1/foot/${u.lng},${u.lat};${st.lng},${st.lat}?overview=full&geometries=geojson&steps=true`);
+  if (j.code !== "Ok" || !j.routes?.length) throw new Error("Rute tidak ditemukan");
+  const r = j.routes[0];
+  const steps = r.legs.flatMap(l => l.steps).map(s => ({ text: stepText(s), dist: s.distance, loc: { lat: s.maneuver.location[1], lng: s.maneuver.location[0] } }));
+  return { geo: r.geometry.coordinates.map(c => [c[1], c[0]]), dist: r.distance, dur: r.duration, steps };
+}
+function stepText(s) {
+  const m = s.maneuver, mod = m.modifier || "", road = s.name ? ` ke ${s.name}` : "";
+  const dir = { left: "kiri", right: "kanan", "slight left": "agak ke kiri", "slight right": "agak ke kanan", "sharp left": "tajam ke kiri", "sharp right": "tajam ke kanan", straight: "lurus", uturn: "putar balik" }[mod] || "";
+  const after = s.distance > 3 ? `, lalu ${fmtDist(s.distance)}` : "";
+  switch (m.type) {
+    case "depart": return `Mulai berjalan${s.name ? " di " + s.name : ""}${after}`;
+    case "arrive": return "Tiba di titik water refill";
+    case "turn": case "end of road": return `${m.type === "end of road" ? "Di ujung jalan, " : ""}belok ${dir}${road}${after}`.replace(/^b/, "B");
+    case "fork": return `Di percabangan, ambil ${dir || "jalur"}${road}${after}`;
+    case "roundabout": case "rotary": return `Masuk bundaran, ambil keluar ke-${m.exit || 1}${road}${after}`;
+    case "continue": case "new name": return `${dir === "lurus" || !dir ? "Terus lurus" : "Lanjut " + dir}${road}${after}`;
+    default: return `${dir ? "Arah " + dir : "Lanjutkan"}${road}${after}`;
+  }
+}
+
+/* ---------- Data load ---------- */
+async function loadAll() {
+  const [st, rp, rv, rf] = await Promise.all(["stations", "reports", "reviews", "refills"].map(t => Store.all(t).catch(() => [])));
+  S.stations = st; S.reports = rp; S.reviews = rv; S.refills = rf;
+}
+const stName = id => S.stations.find(s => s.id === id)?.name || id;
+const approved = () => S.reviews.filter(r => r.status === "approved");
+const ratingOf = id => { const a = approved().filter(r => r.station_id === id); return a.length ? { avg: a.reduce((x, r) => x + r.rating, 0) / a.length, n: a.length } : null; };
+const badge = st => `<span class="badge b-${st}">${ico(STATUS[st].icon)}${STATUS[st].label}</span>`.replace('class="i"', 'class="i" style="width:14px;height:14px"');
+const starsTxt = n => "★★★★★".slice(0, Math.round(n)) + "☆☆☆☆☆".slice(0, 5 - Math.round(n));
+
+/* ---------- Router ---------- */
+const PAGES = ["beranda", "peta", "direktori", "lapor", "ulasan", "dampak", "tentang", "admin"];
+function route() {
+  let h = (location.hash || "#beranda").slice(1);
+  let anchor = null;
+  if (h === "lacak") { h = "lapor"; anchor = "lacak"; }
+  if (h === "tulis-ulasan") { h = "ulasan"; anchor = "tulis-ulasan"; }
+  if (!PAGES.includes(h)) h = "beranda";
+  $$(".page").forEach(p => p.classList.toggle("on", p.dataset.page === h));
+  $$("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === h));
+  document.body.classList.toggle("mapmode", h === "peta" && innerWidth > 900);
+  closeMore();
+  if (h === "peta") { ensureMap(); setTimeout(() => S.map && S.map.invalidateSize(), 60); }
+  if (h === "dampak") drawSim();
+  if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 50); else scrollTo(0, 0);
+}
+function closeMore() { $("#moreMenu").classList.remove("on"); $("#moreBtn").setAttribute("aria-expanded", "false"); }
+
+/* ---------- Peta ---------- */
+function ensureMap() {
+  if (S.map || S.mapFailed) return;
+  if (typeof L === "undefined") { S.mapFailed = true; $("#map").insertAdjacentHTML("beforeend", `<div class="mapfail"><div>${ico("i-map")}<p><b>Peta belum bisa dimuat.</b><br>Periksa koneksi internet lalu muat ulang halaman. Daftar lokasi dan jarak tetap bisa dipakai.</p></div></div>`); return; }
+  const m = L.map("map", { zoomControl: false, maxZoom: 19, minZoom: 14 }).setView(C.campusCenter, C.campusZoom);
+  L.control.zoom({ position: "bottomright" }).addTo(m);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+  m.on("click", e => onMapClick(e.latlng));
+  S.map = m; S.layers = { st: L.layerGroup().addTo(m) };
+  drawMarkers(); drawUser();
+}
+function mkIcon(s, sel) {
+  const col = STATUS[s.status]?.color || STATUS.belum.color;
+  return L.divIcon({ className: "", iconSize: [38, 46], iconAnchor: [19, 44], popupAnchor: [0, -40],
+    html: `<div style="position:relative"><svg class="mk${sel ? " sel" : ""}" viewBox="0 0 38 46"><path d="M19 2C19 2 4 18 4 28a15 15 0 0 0 30 0C34 18 19 2 19 2z" fill="${col}" stroke="#fff" stroke-width="3"/></svg><span class="mk-lbl">${esc(s.id)}</span></div>` });
+}
+function drawMarkers() {
+  if (!S.map) return; S.layers.st.clearLayers();
+  S.stations.filter(hasXY).forEach(s => {
+    L.marker([s.lat, s.lng], { icon: mkIcon(s, S.sel === s.id), title: s.name, keyboard: true, zIndexOffset: S.sel === s.id ? 1000 : 0 })
+      .on("click", () => selectStation(s.id)).addTo(S.layers.st);
+  });
+}
+function drawUser() {
+  if (!S.map) return;
+  if (S.uMk) { S.map.removeLayer(S.uMk); S.uMk = null; } if (S.uAcc) { S.map.removeLayer(S.uAcc); S.uAcc = null; }
+  if (!S.user) return;
+  if (S.user.src === "gps" && S.user.acc) S.uAcc = L.circle([S.user.lat, S.user.lng], { radius: S.user.acc, color: "#1E6FD9", weight: 1, fillOpacity: .08 }).addTo(S.map);
+  S.uMk = L.marker([S.user.lat, S.user.lng], { icon: L.divIcon({ className: "", iconSize: [20, 20], iconAnchor: [10, 10], html: `<div class="u-dot${S.user.src === "manual" ? " man" : ""}"></div>` }), zIndexOffset: 2000, title: "Posisi Anda" }).addTo(S.map);
+}
+function drawRoute() {
+  if (!S.map) return;
+  if (S.rLine) { S.map.removeLayer(S.rLine); S.rLine = null; }
+  if (!S.active) return;
+  const pts = S.active.geo;
+  S.rLine = L.layerGroup([
+    L.polyline(pts, { color: "#fff", weight: 9, opacity: .9 }),
+    L.polyline(pts, { color: S.active.estimate ? "#173D4A" : "#1E6FD9", weight: 5, dashArray: S.active.estimate ? "6 10" : null })
+  ]).addTo(S.map);
+  S.map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 18 });
+}
+function onMapClick(ll) {
+  if (!S.pick) return;
+  S.pick.ll = ll;
+  if (S.pickMk) S.map.removeLayer(S.pickMk);
+  S.pickMk = L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [20, 20], iconAnchor: [10, 10], html: '<div class="u-dot man"></div>' }) }).addTo(S.map);
+  $("#pickText").textContent = `Titik: ${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}. Simpan?`;
+  $("#pickSave").disabled = false;
+}
+function startPick(kind, id) {
+  S.pick = { kind, id, ll: null };
+  $("#pickbar").classList.add("on"); $("#pickSave").disabled = true;
+  $("#pickText").textContent = kind === "start" ? "Ketuk peta di posisi Anda sekarang." : `Ketuk lokasi tepat untuk ${stName(id)}.`;
+  if (location.hash !== "#peta") location.hash = "#peta";
+}
+function endPick() { S.pick = null; $("#pickbar").classList.remove("on"); if (S.pickMk && S.map) { S.map.removeLayer(S.pickMk); S.pickMk = null; } }
+async function savePick() {
+  const p = S.pick; if (!p || !p.ll) return;
+  const ll = { lat: +p.ll.lat.toFixed(6), lng: +p.ll.lng.toFixed(6) };
+  endPick();
+  if (p.kind === "start") { await setUser({ ...ll, acc: null, src: "manual" }); toast("Titik awal diatur."); }
+  else { await saveStation(p.id, { lat: ll.lat, lng: ll.lng, coord_source: "Dipilih admin di peta" }); toast("Koordinat disimpan."); location.hash = "#admin"; }
+}
+
+/* ---------- Lokasi pengguna ---------- */
+function locate() {
+  const b = $("#btnLocate");
+  if (!("geolocation" in navigator)) { toast("Perangkat tidak mendukung GPS. Pilih titik awal manual."); return; }
+  b.disabled = true; b.lastChild.textContent = "Mencari lokasi…";
+  navigator.geolocation.getCurrentPosition(async p => {
+    b.disabled = false; b.lastChild.textContent = "Perbarui Lokasi";
+    await setUser({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, src: "gps" });
+    const far = hav(S.user, { lat: C.campusCenter[0], lng: C.campusCenter[1] });
+    if (far > 3000) toast(`Anda sekitar ${fmtDist(far)} dari kampus. Jarak akan terlihat jauh.`, 4500);
+  }, err => {
+    b.disabled = false; b.lastChild.textContent = "Gunakan Lokasi Saya";
+    S.locErr = err.code === 1 ? "Izin lokasi ditolak. Aktifkan izin lokasi di browser, atau pilih titik awal secara manual." : "Lokasi tidak terdeteksi. Coba lagi di area terbuka, atau pilih titik awal manual.";
+    renderPanel(); toast(S.locErr, 4500);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+}
+async function setUser(u) {
+  S.user = u; S.locErr = null; S.active = null; S.filter = "terdekat";
+  drawUser(); drawRoute();
+  if (S.map) S.map.setView([u.lat, u.lng], Math.max(S.map.getZoom(), 17));
+  renderPanel(); renderDirectory();
+  await routeTable(); renderPanel(); renderDirectory();
+}
+
+/* ---------- Panel peta ---------- */
+function distHTML(s) {
+  if (!hasXY(s)) return `<span class="tiny muted">Koordinat belum tersedia</span>`;
+  const r = S.route[s.id], g = straight(s);
+  if (r) return `<span class="dist small"><b>${fmtDist(r.dist)}</b> · ${fmtMin(r.dur)} jalan kaki</span><br><span class="tiny muted">via jalur · garis lurus ${fmtDist(g)}</span>`;
+  if (g != null) return `<span class="dist small"><b>≈ ${fmtDist(g)}</b> garis lurus</span><br><span class="tiny muted">estimasi min. ${fmtMin(g / C.walkSpeedMps)}, bukan rute</span>`;
+  return `<span class="tiny muted">Aktifkan lokasi untuk melihat jarak</span>`;
+}
+const sortKey = s => S.route[s.id]?.dist ?? straight(s) ?? Infinity;
+function listStations(filter) {
+  let a = [...S.stations];
+  if (filter === "aktif") a = a.filter(s => s.status === "aktif");
+  if (filter === "perbaikan") a = a.filter(s => s.status === "perbaikan");
+  if (filter === "terdekat" || S.user) a.sort((x, y) => sortKey(x) - sortKey(y) || x.id.localeCompare(y.id));
+  else a.sort((x, y) => x.id.localeCompare(y.id));
+  return a;
+}
+function renderPanel() {
+  const p = $("#panel"); if (!p) return;
+  if (S.sel) return renderDetail();
+  const u = S.user;
+  const locMsg = u ? (u.src === "gps" ? `${ico("i-loc")} Lokasi GPS aktif${u.acc ? ` (akurasi ±${Math.round(u.acc)} m)` : ""}` : `${ico("i-pin")} Titik awal dipilih manual`)
+    : (S.locErr ? `<span style="color:var(--off)">${esc(S.locErr)}</span>` : "Ketuk <b>Gunakan Lokasi Saya</b> untuk mengurutkan dari yang terdekat.");
+  const routeMsg = u && S.routeOK === false ? `<p class="notice warn tiny" style="margin:0 0 10px">Layanan rute sedang tidak tersedia. Jarak di bawah adalah <b>garis lurus</b>, bukan jarak tempuh sebenarnya.</p>` : "";
+  const filters = [["terdekat", "Terdekat"], ["semua", "Semua lokasi"], ["aktif", "Fasilitas aktif"], ["perbaikan", "Dalam perbaikan"]];
+  const list = listStations(S.filter);
+  const mapped = S.stations.filter(hasXY).length;
+  p.innerHTML = `<h2>${S.user ? "Water Refill Terdekat" : "Lokasi Water Refill"}</h2>
+    <div class="locstate" style="display:flex;gap:8px;align-items:flex-start">${locMsg}</div>
+    ${routeMsg}
+    <div class="chips" role="group" aria-label="Filter" style="margin-bottom:14px">${filters.map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join("")}</div>
+    ${list.length ? list.map((s, i) => `<button class="st-item" type="button" data-id="${esc(s.id)}" aria-current="${S.sel === s.id}">
+      <span class="st-ico" style="background:${STATUS[s.status].color}"><svg><use href="#i-drop"/></svg></span>
+      <span><span class="st-name">${esc(s.name)}</span><span class="st-meta" style="display:block">${esc(s.floor)} · ${STATUS[s.status].label}</span><span style="display:block;margin-top:4px">${distHTML(s)}</span></span>
+      <span class="rank">${S.user && hasXY(s) && S.filter === "terdekat" ? "#" + (i + 1) : esc(s.id)}</span></button>`).join("")
+      : `<div class="empty">Belum ada lokasi dengan status ini.<br><span class="tiny">Status diperbarui pengelola setelah verifikasi lapangan.</span></div>`}
+    <div class="legend">${Object.values(STATUS).map(v => `<span><i style="background:${v.color}"></i>${v.label}</span>`).join("")}</div>
+    ${mapped < S.stations.length ? `<p class="notice tiny" style="margin-top:12px">${S.stations.length - mapped} dari ${S.stations.length} lokasi belum memiliki koordinat terverifikasi, jadi belum tampil di peta dan belum bisa dihitung jaraknya.</p>` : ""}`;
+}
+function selectStation(id) {
+  S.sel = id; S.active = null; stopNav(); drawRoute(); drawMarkers();
+  const s = S.stations.find(x => x.id === id);
+  if (S.map && hasXY(s)) S.map.setView([s.lat, s.lng], Math.max(S.map.getZoom(), 18));
+  renderPanel();
+  if (innerWidth <= 900) $("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function renderDetail() {
+  const s = S.stations.find(x => x.id === S.sel); if (!s) { S.sel = null; return renderPanel(); }
+  const rt = S.route[s.id], g = straight(s), a = S.active, rating = ratingOf(s.id);
+  const ap = a && a.estimate ? "≈ " : "";
+  const dist = a ? ap + fmtDist(a.dist) : rt ? fmtDist(rt.dist) : g != null ? "≈ " + fmtDist(g) : "–";
+  const time = a ? ap + fmtMin(a.dur) : rt ? fmtMin(rt.dur) : g != null ? "≈ " + fmtMin(g / C.walkSpeedMps) : "–";
+  const basis = a ? (a.estimate ? "garis lurus (estimasi)" : "rute jalan kaki") : rt ? "rute jalan kaki" : g != null ? "garis lurus (estimasi)" : "";
+  const gmaps = hasXY(s) ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking` : "";
+  $("#panel").innerHTML = `<div class="detail">
+    <button class="btn btn-l btn-sm" type="button" id="dBack">${ico("i-back")}Semua lokasi</button>
+    <div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="Foto ${esc(s.name)}">` : `<div style="text-align:center">${ico("i-cam")}<br><span class="small">Foto belum tersedia</span></div>`}</div>
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><h2>${esc(s.name)}</h2>${badge(s.status)}</div>
+    <p class="muted small" style="margin:6px 0 0">${esc(s.building)} · ${esc(s.floor)}${rating ? ` · <span class="stars">${starsTxt(rating.avg)}</span> ${nf(rating.avg)} (${rating.n})` : ""}</p>
+    ${s.notes ? `<p style="margin:10px 0 0">${esc(s.notes)}</p>` : ""}
+    ${s.water_types || s.hours ? `<p class="small muted" style="margin:6px 0 0">${s.water_types ? "Air: " + esc(s.water_types) : ""}${s.water_types && s.hours ? " · " : ""}${s.hours ? "Jam: " + esc(s.hours) : ""}</p>` : ""}
+    ${hasXY(s) ? `<div class="kv"><div><small>Jarak</small><b>${dist}</b></div><div><small>Waktu jalan kaki</small><b>${time}</b></div></div>
+      ${basis ? `<p class="tiny muted" style="margin:-6px 0 10px">Dasar perhitungan: ${basis}.</p>` : ""}
+      ${!S.user ? `<p class="notice small">Aktifkan lokasi atau pilih titik awal untuk melihat jarak dan rute.</p>` : ""}
+      <div class="navbox" id="navbox"></div>
+      <div class="btnrow">
+        ${S.user ? `<button class="btn btn-g" type="button" id="dRoute">${ico("i-walk")}${a ? "Hitung ulang rute" : "Tampilkan rute"}</button>` : `<button class="btn btn-y" type="button" id="dLocate">${ico("i-loc")}Gunakan Lokasi Saya</button>`}
+        ${a && S.user?.src === "gps" ? `<button class="btn btn-y" type="button" id="dNav">${ico("i-nav")}${S.nav.watch != null ? "Hentikan navigasi" : "Mulai Navigasi"}</button>` : ""}
+        <a class="btn btn-l" href="${gmaps}" target="_blank" rel="noopener">${ico("i-ext")}Google Maps</a>
+      </div>
+      ${a && S.user?.src === "manual" ? `<p class="tiny muted">Navigasi langsung butuh GPS. Dengan titik awal manual, ikuti petunjuk di bawah.</p>` : ""}
+      ${a ? `<h3 style="margin-top:18px">Petunjuk arah</h3>${a.estimate ? `<p class="notice warn tiny">Layanan rute tidak tersedia. Garis putus-putus adalah arah garis lurus, bukan jalur jalan.</p>` : `<ol class="steplist" id="steplist">${a.steps.map((t, i) => `<li data-i="${i}">${esc(t.text)}</li>`).join("")}</ol>`}` : ""}
+      <p class="tiny muted" style="margin-top:12px">Koordinat: ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}${s.coord_source ? ` · sumber: ${esc(s.coord_source)}` : ""}</p>`
+    : `<p class="notice warn" style="margin-top:14px">Koordinat lokasi ini belum tersedia, jadi belum bisa ditampilkan di peta atau dihitung jaraknya. Patokan: ${esc(s.building)}, ${esc(s.floor)}.</p>`}
+    <div class="btnrow" style="margin-top:14px"><a class="btn btn-o btn-sm" href="#lapor" data-report="${esc(s.id)}">${ico("i-alert")}Laporkan masalah</a><a class="btn btn-o btn-sm" href="#tulis-ulasan" data-review="${esc(s.id)}">${ico("i-star")}Beri ulasan</a></div>
+  </div>`;
+  updateNavBox();
+}
+async function showRoute() {
+  const s = S.stations.find(x => x.id === S.sel); if (!s || !S.user) return;
+  const b = $("#dRoute"); if (b) { b.disabled = true; b.lastChild.textContent = "Menghitung rute…"; }
+  try { const r = await routeTo(s); S.active = { id: s.id, ...r }; S.route[s.id] = { dist: r.dist, dur: r.dur }; }
+  catch (e) { const g = straight(s); S.active = { id: s.id, estimate: true, geo: [[S.user.lat, S.user.lng], [s.lat, s.lng]], dist: g, dur: g / C.walkSpeedMps, steps: [] }; toast("Layanan rute tidak tersedia. Menampilkan garis lurus."); }
+  drawRoute(); renderPanel();
+}
+function startNav() {
+  if (S.nav.watch != null) return stopNav();
+  S.nav.watch = navigator.geolocation.watchPosition(p => {
+    S.user = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, src: "gps" }; drawUser();
+    if (S.map) S.map.panTo([S.user.lat, S.user.lng]); updateNavBox();
+  }, () => { toast("GPS terputus. Navigasi dihentikan."); stopNav(); }, { enableHighAccuracy: true, maximumAge: 2000 });
+  renderPanel();
+}
+function stopNav() { if (S.nav.watch != null) { navigator.geolocation.clearWatch(S.nav.watch); S.nav.watch = null; } $("#navbox")?.classList.remove("on"); }
+function updateNavBox() {
+  const box = $("#navbox"); if (!box || S.nav.watch == null || !S.active) return;
+  const s = S.stations.find(x => x.id === S.active.id); const left = hav(S.user, s);
+  if (left < 15) { box.innerHTML = `<b>Anda sudah sampai.</b><br>Selamat mengisi ulang! Jangan lupa catat isi ulangmu di halaman Dampak.`; box.classList.add("on"); stopNav(); return; }
+  let idx = 0, best = Infinity; S.active.steps.forEach((t, i) => { const d = hav(S.user, t.loc); if (d < best) { best = d; idx = i; } });
+  const next = S.active.steps[Math.min(idx + (best < 12 ? 1 : 0), S.active.steps.length - 1)];
+  box.innerHTML = `<span class="tiny">Berikutnya</span><br><b>${esc(next?.text || "Ikuti garis biru")}</b><br><span class="small">Sisa ±${fmtDist(left)} garis lurus ke tujuan</span>`;
+  box.classList.add("on");
+  $$("#steplist li").forEach(li => li.classList.toggle("cur", +li.dataset.i === S.active.steps.indexOf(next)));
+}
+
+/* ---------- Direktori ---------- */
+function renderDirectory() {
+  const q = ($("#dirSearch")?.value || "").toLowerCase().trim();
+  const f = S.dirFilter;
+  $("#dirFilter").innerHTML = [["semua", "Semua"], ["aktif", "Aktif"], ["perbaikan", "Dalam Perbaikan"], ["nonaktif", "Tidak Aktif"], ["belum", "Belum Diverifikasi"]]
+    .map(([k, l]) => `<button class="chip" type="button" data-df="${k}" aria-pressed="${f === k}">${l}</button>`).join("");
+  const list = listStations("semua").filter(s => (f === "semua" || s.status === f) && (!q || (s.name + " " + s.building).toLowerCase().includes(q)));
+  $("#dirList").innerHTML = list.length ? list.map(s => { const r = ratingOf(s.id); return `<article class="card dcard">
+    <div class="ph">${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="Foto ${esc(s.name)}" loading="lazy">` : `<div style="text-align:center">${ico("i-cam")}<br><span class="small">Foto belum tersedia</span></div>`}<span class="code">${esc(s.id)}</span>${badge(s.status)}</div>
+    <div class="bd"><h3>${esc(s.name)}</h3>
+      <dl><dt>Gedung</dt><dd>${esc(s.building)}</dd><dt>Lantai</dt><dd>${esc(s.floor)}</dd>
+      <dt>Keterangan</dt><dd>${esc(s.notes || "Belum ada keterangan")}</dd>
+      <dt>Koordinat</dt><dd>${hasXY(s) ? `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}` : "Belum tersedia"}</dd>
+      <dt>Jarak</dt><dd>${!hasXY(s) ? "–" : S.route[s.id] ? `${fmtDist(S.route[s.id].dist)} (rute)` : straight(s) != null ? `≈ ${fmtDist(straight(s))} (garis lurus)` : "Aktifkan lokasi di Peta"}</dd>
+      <dt>Rating</dt><dd>${r ? `<span class="stars">${starsTxt(r.avg)}</span> ${nf(r.avg)} · ${r.n} ulasan` : "Belum ada ulasan"}</dd></dl>
+      <div class="acts"><button class="btn btn-g btn-sm" type="button" data-showmap="${esc(s.id)}">${ico("i-map")}Lihat di Peta</button><a class="btn btn-l btn-sm" href="#lapor" data-report="${esc(s.id)}">Laporkan</a></div>
+    </div></article>`; }).join("") : `<div class="empty">Tidak ada lokasi yang cocok.</div>`;
+  $("#dirNote").textContent = `Data awal ${S.stations.length} lokasi berasal dari website proyek sebelumnya. Lokasi baru ditambahkan pengelola setelah survei lapangan. Brosur peta kampus juga mencantumkan "Water refill" sebagai fasilitas nomor 25.`;
+}
+
+/* ---------- Foto ---------- */
+function compress(file, max = 1100) {
+  return new Promise((ok, no) => {
+    if (!file.type.startsWith("image/")) return no(new Error("File harus berupa gambar."));
+    if (file.size > 15e6) return no(new Error("Ukuran foto maksimal 15 MB."));
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", .72)); };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error("Foto tidak bisa dibaca. Coba format JPG/PNG.")); };
+    img.src = url;
+  });
+}
+function bindPhoto(input, prev, del, holder) {
+  input.addEventListener("change", async () => {
+    const f = input.files[0]; if (!f) return;
+    try { holder.data = await compress(f); prev.src = holder.data; prev.hidden = false; if (del) del.hidden = false; } catch (e) { toast(e.message); }
+    input.value = "";
+  });
+  del?.addEventListener("click", () => { holder.data = null; prev.hidden = true; del.hidden = true; });
+}
+
+/* ---------- Laporan ---------- */
+const rPhoto = { data: null }, vPhoto = { data: null };
+function fillSelects() {
+  const opts = S.stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.floor)})</option>`).join("");
+  ["#rStation", "#vStation", "#lStation"].forEach(id => { const el = $(id), v = el.value; el.innerHTML = (id === "#rStation" ? `<option value="">Pilih lokasi…</option>` : "") + opts; if (v) el.value = v; });
+  $("#rvFilter").innerHTML = `<option value="">Semua lokasi</option>` + opts;
+}
+function ticketId() { const d = new Date(), p = n => String(n).padStart(2, "0"); const a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let r = ""; for (let i = 0; i < 4; i++) r += a[Math.floor(Math.random() * a.length)]; return `WRF-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${r}`; }
+async function submitReport(e) {
+  e.preventDefault();
+  const err = $("#rErr"), station = $("#rStation").value, cat = $("input[name=rcat]:checked")?.value, desc = $("#rDesc").value.trim();
+  const miss = [!station && "lokasi", !cat && "jenis masalah", desc.length < 10 && "deskripsi (min. 10 karakter)"].filter(Boolean);
+  if (miss.length) { err.textContent = "Lengkapi: " + miss.join(", ") + "."; err.hidden = false; return; }
+  err.hidden = true; const btn = $("#rSubmit"); btn.disabled = true; btn.textContent = "Mengirim…";
+  try {
+    const now = new Date().toISOString();
+    const row = { id: ticketId(), created_at: now, updated_at: now, reporter_name: $("#rName").value.trim() || null, contact: $("#rContact").value.trim() || null, station_id: station, category: cat, description: desc,
+      photo_url: rPhoto.data ? await Store.photo(rPhoto.data, "reports") : null, status: "menunggu", admin_response: null, history: [{ status: "menunggu", at: now, note: "Laporan diterima" }] };
+    await Store.add("reports", row);
+    if (Store.kind === "demo") S.reports.push(row);
+    ls.set("wrf:mytickets", [row.id, ...myTickets().filter(t => t !== row.id)].slice(0, 10));
+    $("#reportForm").hidden = true;
+    $("#reportOk").hidden = false;
+    $("#reportOk").innerHTML = `<div class="ok-box"><p style="margin:0 0 6px;font-weight:700">${ico("i-check")} Laporan berhasil diterima</p><p class="small" style="margin:0 0 8px;color:#D3EADB">Simpan nomor tiket ini untuk melacak penanganan:</p>
+      <div class="ticket">${esc(row.id)}</div><p class="small" style="margin:10px 0 0">Status: <b>${RSTATUS.menunggu}</b></p>
+      <div class="btnrow"><button class="btn btn-y btn-sm" type="button" id="copyT">Salin nomor tiket</button><button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff" type="button" data-track="${esc(row.id)}">Lacak sekarang</button><button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:#fff" type="button" id="newReport">Buat laporan lain</button></div></div>`;
+    $("#copyT").onclick = () => navigator.clipboard?.writeText(row.id).then(() => toast("Nomor tiket disalin."), () => toast("Salin manual: " + row.id));
+    $("#newReport").onclick = () => { $("#reportForm").reset(); rPhoto.data = null; $("#rPrev").hidden = true; $("#rPhotoDel").hidden = true; $("#reportForm").hidden = false; $("#reportOk").hidden = true; };
+    renderMyTickets(); renderHome(); if (S.admin) renderAdmin();
+  } catch (x) { err.textContent = "Gagal mengirim: " + (x.message || x); err.hidden = false; }
+  finally { btn.disabled = false; btn.textContent = "Kirim Laporan"; }
+}
+function renderMyTickets() { const t = myTickets(); $("#myTickets").innerHTML = t.length ? `<span class="tiny muted" style="width:100%">Tiket di perangkat ini:</span>` + t.map(x => `<button class="chip" type="button" data-track="${esc(x)}">${esc(x)}</button>`).join("") : ""; }
+async function track(id) {
+  id = (id || "").trim().toUpperCase(); $("#trackId").value = id;
+  const out = $("#trackOut"); if (!id) return;
+  out.innerHTML = `<p class="muted small" style="margin-top:14px">Mencari…</p>`;
+  let r; try { r = await Store.track(id); } catch (e) { out.innerHTML = `<p class="notice warn" style="margin-top:14px">Gagal memuat: ${esc(e.message)}</p>`; return; }
+  if (!r) { out.innerHTML = `<p class="notice warn" style="margin-top:14px">Tiket <b>${esc(id)}</b> tidak ditemukan. Periksa kembali penulisannya.${Store.kind === "demo" ? " Di Mode Demo, tiket hanya tersimpan di perangkat tempat laporan dibuat." : ""}</p>`; return; }
+  const order = ["menunggu", "ditangani", "selesai"], hist = r.history || [];
+  const when = st => hist.filter(h => h.status === st).pop()?.at;
+  const rej = r.status === "ditolak";
+  const reached = rej ? 0 : order.indexOf(r.status);
+  const steps = rej ? [["menunggu", true], ["ditolak", true]] : order.map((st, i) => [st, i <= reached]);
+  out.innerHTML = `<div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--line)">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-family:Poppins,sans-serif">${esc(r.id)}</b><span class="tag">${esc(RSTATUS[r.status])}</span></div>
+    <p class="small muted" style="margin:6px 0 0">${esc(stName(r.station_id))} · ${esc(r.category)} · dikirim ${fmtDT(r.created_at)}</p>
+    <ul class="tl">${steps.map(([st, done]) => `<li class="${done ? (st === "ditolak" ? "rej" : "done") : ""}"><span class="dot"></span><b>${RSTATUS[st]}</b>${when(st) ? `<br><span class="tiny muted">${fmtDT(when(st))}</span>` : ""}</li>`).join("")}</ul>
+    ${r.admin_response ? `<div class="notice ${rej ? "warn" : ""}"><b>${rej ? "Alasan penolakan" : "Tanggapan pengelola"}:</b><br>${esc(r.admin_response)}</div>` : ""}</div>`;
+}
+
+/* ---------- Ulasan ---------- */
+let vRating = 0;
+function renderStars() { $("#starpick").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${vRating === n}" aria-label="${n} bintang" data-star="${n}" class="${n <= vRating ? "on" : ""}"><svg><use href="#i-star"/></svg></button>`).join(""); }
+function renderReviews() {
+  const ap = approved(), all = ap.length;
+  const avg = all ? ap.reduce((a, r) => a + r.rating, 0) / all : 0;
+  $("#rvSummary").innerHTML = `<div><div class="big">${all ? nf(avg) : "–"}</div><div class="stars" style="font-size:20px">${all ? starsTxt(avg) : "☆☆☆☆☆"}</div><p class="muted small" style="margin:4px 0 0">${all} ulasan terverifikasi</p></div>
+    <div>${S.stations.map(s => { const r = ratingOf(s.id); return `<div class="bar"><span>${esc(s.name)}</span><span class="tr"><i style="width:${r ? r.avg / 5 * 100 : 0}%"></i></span><span>${r ? `${nf(r.avg)} (${r.n})` : "–"}</span></div>`; }).join("")}</div>`;
+  const f = $("#rvFilter").value;
+  const list = ap.filter(r => !f || r.station_id === f).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  $("#rvList").innerHTML = list.length ? list.map(r => `<article class="card rv"><div class="who"><span class="av">${esc((r.name || "A")[0].toUpperCase())}</span><div><b>${esc(r.name || "Anonim")}</b><br><span class="tiny muted">${esc(stName(r.station_id))} · ${fmtDate(r.created_at)}</span></div></div>
+    <span class="stars" aria-label="${r.rating} dari 5">${starsTxt(r.rating)}</span><p>${esc(r.comment)}</p>${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="Foto dari pengulas" loading="lazy">` : ""}</article>`).join("")
+    : `<div class="empty">Belum ada ulasan${f ? " untuk lokasi ini" : ""}. Jadilah yang pertama menulis!</div>`;
+}
+async function submitReview(e) {
+  e.preventDefault(); const err = $("#vErr"), text = $("#vText").value.trim();
+  if (!vRating || text.length < 5) { err.textContent = !vRating ? "Pilih rating bintang dulu." : "Tulis pengalamanmu (min. 5 karakter)."; err.hidden = false; return; }
+  err.hidden = true;
+  try {
+    const row = { id: uid(), created_at: new Date().toISOString(), name: $("#vName").value.trim() || null, station_id: $("#vStation").value, rating: vRating, comment: text, photo_url: vPhoto.data ? await Store.photo(vPhoto.data, "reviews") : null, status: "pending" };
+    await Store.add("reviews", row); if (Store.kind === "demo") S.reviews.push(row);
+    $("#reviewForm").reset(); vRating = 0; renderStars(); vPhoto.data = null; $("#vPrev").hidden = true;
+    toast("Terima kasih! Ulasanmu tampil setelah dimoderasi.", 3500); if (S.admin) renderAdmin();
+  } catch (x) { err.textContent = "Gagal mengirim: " + (x.message || x); err.hidden = false; }
+}
+
+/* ---------- Dampak ---------- */
+function renderImpact() {
+  const rf = S.refills, ml = rf.reduce((a, r) => a + (+r.volume_ml || 0), 0), bottles = ml / C.bottleMl, grams = bottles * C.bottleGrams;
+  $("#kRefill").textContent = nf(rf.length); $("#kLiter").textContent = nf(ml / 1000);
+  $("#kBottle").textContent = nf(Math.floor(bottles)); $("#kPlastic").textContent = grams >= 1000 ? nf(grams / 1000) + " kg" : nf(Math.round(grams)) + " g";
+  const per = S.stations.map(s => ({ s, n: rf.filter(r => r.station_id === s.id).length })), mx = Math.max(1, ...per.map(p => p.n));
+  $("#perStation").innerHTML = rf.length ? per.sort((a, b) => b.n - a.n).map(p => `<div class="bar"><span>${esc(p.s.name)}</span><span class="tr"><i style="width:${p.n / mx * 100}%"></i></span><span>${p.n}×</span></div>`).join("")
+    : `<div class="empty">Belum ada isi ulang tercatat. Catat isi ulang pertamamu di atas.</div>`;
+  $("#impAssume").textContent = `Asumsi perhitungan: 1 botol = ${C.bottleMl} ml; berat 1 botol PET kosong = ${C.bottleGrams} g (angka asumsi, ganti dengan hasil timbang di CONFIG). ${Store.kind === "demo" ? "Mode Demo: angka hanya dari perangkat ini." : "Data dari seluruh pengguna."}`;
+}
+async function logRefill() {
+  const last = ls.get("wrf:lastrefill"); if (last && Date.now() - last < 120000) { toast("Tunggu 2 menit sebelum mencatat lagi."); return; }
+  const row = { id: uid(), created_at: new Date().toISOString(), station_id: $("#lStation").value, volume_ml: +$("#lVol").value };
+  try { await Store.add("refills", row); if (Store.kind === "demo") S.refills.push(row); else S.refills = await Store.all("refills"); ls.set("wrf:lastrefill", Date.now()); renderImpact(); toast("Tercatat! Terima kasih sudah tidak beli botol baru."); }
+  catch (e) { toast("Gagal mencatat: " + e.message); }
+}
+function drawSim() {
+  const svg = $("#simSvg"); if (!svg || !svg.clientWidth) return;
+  const W = svg.clientWidth, H = svg.clientHeight, pad = { l: 36, r: 10, t: 16, b: 28 };
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const data = Array.from({ length: 8 }, (_, i) => Math.round(120 + i * 18 + rnd() * 40));
+  const mx = Math.ceil(Math.max(...data) / 50) * 50, bw = (W - pad.l - pad.r) / data.length;
+  const y = v => pad.t + (H - pad.t - pad.b) * (1 - v / mx);
+  const ticks = [0, mx / 2, mx];
+  svg.innerHTML = ticks.map(t => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}" stroke="#D3E3D8"/><text x="${pad.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#56706A">${t}</text>`).join("")
+    + data.map((v, i) => `<rect x="${pad.l + i * bw + bw * .18}" y="${y(v)}" width="${bw * .64}" height="${y(0) - y(v)}" rx="5" fill="${i === data.length - 1 ? "#247A58" : "#9CCBAF"}"/>${W > 520 || i % 2 === 1 ? `<text x="${pad.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#56706A">M${i + 1}</text>` : ""}`).join("")
+    + `<text x="${pad.l + (data.length - 1) * bw + bw / 2}" y="${y(data.at(-1)) - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#164E41">${data.at(-1)}</text>`;
+}
+
+/* ---------- Beranda & Tentang ---------- */
+function renderHome() {
+  $("#stTotal").textContent = S.stations.length;
+  $("#stMapped").textContent = S.stations.filter(hasXY).length;
+  $("#stOpen").textContent = Store.kind === "demo" || S.admin ? S.reports.filter(r => r.status === "menunggu" || r.status === "ditangani").length : "–";
+  const c = C.contact, rows = [["Tim pengelola", c.team], ["Email", c.email], ["Instagram", c.instagram]];
+  $("#contactBox").innerHTML = rows.some(r => r[1]) ? rows.filter(r => r[1]).map(([k, v]) => `<p style="margin:0 0 6px"><b>${k}:</b> ${esc(v)}</p>`).join("")
+    : `<p style="margin:0">Data pengelola belum diisi. Isi <code>contact</code> di bagian CONFIG pada file index.html.</p><p class="small" style="margin:8px 0 0">Untuk melaporkan kerusakan, gunakan halaman <a href="#lapor">Lapor</a>.</p>`;
+  $("#footData").textContent = Store.kind === "demo" ? "Mode Demo: data tersimpan di browser perangkat ini." : "Terhubung ke database pengelola.";
+}
+
+/* ---------- Admin ---------- */
+function renderAdminLogin() {
+  const demo = Store.kind === "demo";
+  $("#admLogin").innerHTML = `<h3 style="margin-bottom:12px">Masuk pengelola</h3><form id="admForm">
+    ${demo ? `<div class="field"><label for="aPin">PIN admin</label><input type="password" id="aPin" inputmode="numeric" autocomplete="off"></div><p class="notice warn tiny">Mode Demo: PIN awal <b>${esc(C.demoAdminPin)}</b>. Ini hanya untuk prototipe dan tidak aman. Di produksi, login memakai akun Supabase.</p>`
+    : `<div class="field"><label for="aEmail">Email</label><input type="email" id="aEmail" autocomplete="username"></div><div class="field"><label for="aPass">Kata sandi</label><input type="password" id="aPass" autocomplete="current-password"></div>`}
+    <p class="notice warn" id="aErr" hidden></p><button class="btn btn-g" type="submit" style="width:100%">Masuk</button></form>`;
+  $("#admForm").onsubmit = async e => {
+    e.preventDefault();
+    const ok = demo ? await Store.login($("#aPin").value) : await Store.login($("#aEmail").value, $("#aPass").value);
+    if (!ok) { $("#aErr").textContent = demo ? "PIN salah." : "Login gagal atau akun bukan admin."; $("#aErr").hidden = false; return; }
+    S.admin = true; await loadAll(); refreshAll();
+  };
+}
+function renderAdmin() {
+  $("#admLogin").hidden = S.admin; $("#admBody").hidden = !S.admin; $("#admLogout").hidden = !S.admin;
+  if (!S.admin) return renderAdminLogin();
+  const pendR = S.reports.filter(r => r.status === "menunggu").length, pendV = S.reviews.filter(r => r.status === "pending").length;
+  $("#admTabs").innerHTML = [["laporan", `Laporan (${pendR} baru)`], ["ulasan", `Ulasan (${pendV} antre)`], ["fasilitas", "Fasilitas"], ["data", "Data"]]
+    .map(([k, l]) => `<button class="chip" role="tab" type="button" data-at="${k}" aria-pressed="${S.admTab === k}">${l}</button>`).join("");
+  const P = $("#admPanel");
+  if (S.admTab === "laporan") {
+    const list = [...S.reports].sort((a, b) => (a.status === "menunggu" ? -1 : 0) - (b.status === "menunggu" ? -1 : 0) || b.created_at.localeCompare(a.created_at));
+    P.innerHTML = list.length ? list.map(r => `<article class="card adm-item" data-rid="${esc(r.id)}">
+      <header><b style="font-family:Poppins,sans-serif">${esc(r.id)}</b><span class="tag">${RSTATUS[r.status]}</span></header>
+      <p class="small" style="margin:0"><b>${esc(stName(r.station_id))}</b> · ${esc(r.category)} · ${fmtDT(r.created_at)}</p>
+      <p style="margin:0">${esc(r.description)}</p>
+      ${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="Foto bukti">` : ""}
+      <p class="tiny muted" style="margin:0">Pelapor: ${esc(r.reporter_name || "Anonim")}${r.contact ? " · Kontak: " + esc(r.contact) : ""}</p>
+      <div class="adm-row"><div class="field"><label>Ubah status</label><select data-k="status">${Object.entries(RSTATUS).map(([k, v]) => `<option value="${k}" ${r.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" data-k="sync" ${MACHINE_CATS.includes(r.category) ? "checked" : ""}> Sinkronkan status fasilitas</label></div>
+      <div class="field" style="margin:0"><label>Tanggapan / alasan penolakan</label><textarea data-k="resp" style="min-height:70px" placeholder="Wajib diisi jika laporan ditolak">${esc(r.admin_response || "")}</textarea></div>
+      <div><button class="btn btn-g btn-sm" type="button" data-saverep="${esc(r.id)}">Simpan perubahan</button></div></article>`).join("")
+      : `<div class="empty">Belum ada laporan masuk.</div>`;
+  } else if (S.admTab === "ulasan") {
+    const list = [...S.reviews].sort((a, b) => (a.status === "pending" ? -1 : 1) - (b.status === "pending" ? -1 : 1) || b.created_at.localeCompare(a.created_at));
+    P.innerHTML = list.length ? list.map(r => `<article class="card adm-item"><header><b>${esc(r.name || "Anonim")} · <span class="stars">${starsTxt(r.rating)}</span></b><span class="tag">${{ pending: "Menunggu moderasi", approved: "Tampil", rejected: "Disembunyikan" }[r.status]}</span></header>
+      <p class="small muted" style="margin:0">${esc(stName(r.station_id))} · ${fmtDT(r.created_at)}</p><p style="margin:0">${esc(r.comment)}</p>${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="Foto ulasan">` : ""}
+      <div class="btnrow">${r.status !== "approved" ? `<button class="btn btn-g btn-sm" type="button" data-mod="approved" data-vid="${esc(r.id)}">Tampilkan</button>` : ""}${r.status !== "rejected" ? `<button class="btn btn-l btn-sm" type="button" data-mod="rejected" data-vid="${esc(r.id)}">Sembunyikan</button>` : ""}</div></article>`).join("")
+      : `<div class="empty">Belum ada ulasan.</div>`;
+  } else if (S.admTab === "fasilitas") {
+    P.innerHTML = S.stations.map(s => `<article class="card adm-item" data-sid="${esc(s.id)}"><header><b>${esc(s.id)} · ${esc(s.name)}</b>${badge(s.status)}</header>
+      <div class="adm-row">
+        <div class="field"><label>Status</label><select data-k="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${s.status === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
+        <div class="field"><label>Jenis air</label><input type="text" data-k="water_types" value="${esc(s.water_types)}" placeholder="Dingin, normal, panas"></div>
+        <div class="field"><label>Jam akses</label><input type="text" data-k="hours" value="${esc(s.hours)}" placeholder="07.00–21.00"></div>
+      </div>
+      <div class="field" style="margin:0"><label>Keterangan / patokan</label><input type="text" data-k="notes" value="${esc(s.notes)}" placeholder="Lobi utama, sebelah tangga"></div>
+      <div class="adm-row">
+        <div class="field"><label>Latitude</label><input type="number" step="any" data-k="lat" value="${s.lat ?? ""}"></div>
+        <div class="field"><label>Longitude</label><input type="number" step="any" data-k="lng" value="${s.lng ?? ""}"></div>
+      </div>
+      <div class="btnrow"><button class="btn btn-l btn-sm" type="button" data-gps="${esc(s.id)}">${ico("i-loc")}Pakai GPS saya (berdiri di lokasi)</button><button class="btn btn-l btn-sm" type="button" data-pickst="${esc(s.id)}">${ico("i-pin")}Pilih di peta</button>
+        <label class="btn btn-l btn-sm">${ico("i-cam")}Unggah foto<input type="file" accept="image/*" hidden data-sphoto="${esc(s.id)}"></label></div>
+      ${s.photo_url ? `<img src="${esc(s.photo_url)}" alt="Foto ${esc(s.name)}">` : ""}
+      <div><button class="btn btn-g btn-sm" type="button" data-savest="${esc(s.id)}">Simpan</button> <span class="tiny muted">${s.updated_at ? "Diperbarui " + fmtDT(s.updated_at) : ""}${s.coord_source ? " · Koordinat: " + esc(s.coord_source) : ""}</span></div></article>`).join("");
+  } else {
+    P.innerHTML = `<div class="card formcard"><h3>Ekspor data</h3><p class="muted small">Salin seluruh data (JSON) untuk cadangan atau dipindahkan ke database.</p><div class="btnrow"><button class="btn btn-g btn-sm" type="button" id="expBtn">Salin JSON</button></div><textarea id="expOut" readonly style="margin-top:10px;font-family:monospace;font-size:13px" hidden></textarea></div>
+      ${Store.kind === "demo" ? `<div class="card formcard"><h3>Reset Mode Demo</h3><p class="muted small">Menghapus semua laporan, ulasan, dan catatan isi ulang di perangkat ini, lalu mengembalikan data lokasi awal.</p><button class="btn btn-l btn-sm" type="button" id="resetBtn" style="color:var(--off)">Reset data demo</button></div>` : ""}`;
+  }
+}
+async function saveStation(id, patch) {
+  const p = { ...patch, updated_at: new Date().toISOString() };
+  const row = await Store.patch("stations", id, p);
+  const i = S.stations.findIndex(s => s.id === id); S.stations[i] = { ...S.stations[i], ...row };
+  refreshAll();
+}
+async function saveReport(id, card) {
+  const r = S.reports.find(x => x.id === id), st = $("[data-k=status]", card).value, resp = $("[data-k=resp]", card).value.trim(), sync = $("[data-k=sync]", card).checked;
+  if (st === "ditolak" && resp.length < 5) { toast("Isi alasan penolakan yang jelas."); return; }
+  const now = new Date().toISOString(), hist = [...(r.history || [])], prev = r.status;
+  if (st !== prev) hist.push({ status: st, at: now, note: resp || null });
+  try {
+    const row = await Store.patch("reports", id, { status: st, admin_response: resp || null, updated_at: now, history: hist });
+    Object.assign(r, row);
+    if (sync && st !== prev) {
+      if (st === "ditangani") await saveStation(r.station_id, { status: "perbaikan" });
+      if (st === "selesai") await saveStation(r.station_id, { status: "aktif" });
+    }
+    toast("Laporan diperbarui."); refreshAll();
+  } catch (e) { toast("Gagal: " + e.message); }
+}
+
+/* ---------- Render semua ---------- */
+function refreshAll() { fillSelects(); renderHome(); renderPanel(); drawMarkers(); renderDirectory(); renderReviews(); renderImpact(); renderAdmin(); renderMyTickets(); }
+
+/* ---------- Event ---------- */
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button,a,[data-df]"); if (!t) return;
+  const d = t.dataset;
+  if (d.f) { S.filter = d.f; renderPanel(); }
+  else if (d.id && t.classList.contains("st-item")) selectStation(d.id);
+  else if (t.id === "dBack") { S.sel = null; S.active = null; stopNav(); drawRoute(); drawMarkers(); renderPanel(); }
+  else if (t.id === "dRoute") showRoute();
+  else if (t.id === "dNav") startNav();
+  else if (t.id === "dLocate" || t.id === "btnLocate") locate();
+  else if (t.id === "btnManual") startPick("start");
+  else if (t.id === "pickSave") savePick();
+  else if (t.id === "pickCancel") endPick();
+  else if (d.df) { S.dirFilter = d.df; renderDirectory(); }
+  else if (d.showmap) { location.hash = "#peta"; setTimeout(() => selectStation(d.showmap), 80); }
+  else if (d.report) { setTimeout(() => { $("#rStation").value = d.report; }, 0); }
+  else if (d.review) { setTimeout(() => { $("#vStation").value = d.review; }, 0); }
+  else if (d.track) { if (location.hash !== "#lacak") location.hash = "#lacak"; track(d.track); }
+  else if (d.star) { vRating = +d.star; renderStars(); }
+  else if (t.id === "moreBtn") { const m = $("#moreMenu"); m.classList.toggle("on"); t.setAttribute("aria-expanded", m.classList.contains("on")); }
+  else if (t.id === "lBtn") logRefill();
+  else if (d.at) { S.admTab = d.at; renderAdmin(); }
+  else if (d.saverep) saveReport(d.saverep, t.closest(".adm-item"));
+  else if (d.mod) { try { const row = await Store.patch("reviews", d.vid, { status: d.mod }); Object.assign(S.reviews.find(r => r.id === d.vid), row); refreshAll(); toast(d.mod === "approved" ? "Ulasan ditampilkan." : "Ulasan disembunyikan."); } catch (x) { toast("Gagal: " + x.message); } }
+  else if (d.savest) {
+    const c = t.closest(".adm-item"), v = k => $(`[data-k=${k}]`, c).value.trim();
+    const lat = v("lat") === "" ? null : +v("lat"), lng = v("lng") === "" ? null : +v("lng");
+    if ((lat == null) !== (lng == null) || (lat != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) { toast("Isi latitude dan longitude yang valid, atau kosongkan keduanya."); return; }
+    const s = S.stations.find(x => x.id === d.savest); const moved = lat !== s.lat || lng !== s.lng;
+    try { await saveStation(d.savest, { status: v("status"), water_types: v("water_types"), hours: v("hours"), notes: v("notes"), lat, lng, ...(moved ? { coord_source: lat == null ? "" : "Diisi manual admin" } : {}) }); toast("Data fasilitas disimpan."); } catch (x) { toast("Gagal: " + x.message); }
+  }
+  else if (d.gps) {
+    navigator.geolocation?.getCurrentPosition(async p => { if (p.coords.accuracy > 30) toast(`Akurasi GPS ±${Math.round(p.coords.accuracy)} m. Sebaiknya ulangi di dekat jendela/area terbuka.`, 4500); await saveStation(d.gps, { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), coord_source: `GPS admin (±${Math.round(p.coords.accuracy)} m)` }); toast("Koordinat dari GPS disimpan."); },
+      () => toast("GPS tidak tersedia atau izin ditolak."), { enableHighAccuracy: true, timeout: 20000 });
+  }
+  else if (d.pickst) startPick("station", d.pickst);
+  else if (t.id === "admLogout") { await Store.logout(); S.admin = false; renderAdmin(); }
+  else if (t.id === "expBtn") { const json = JSON.stringify({ exported_at: new Date().toISOString(), stations: S.stations, reports: S.reports, reviews: S.reviews, refills: S.refills }, null, 2); const o = $("#expOut"); o.value = json; o.hidden = false; navigator.clipboard?.writeText(json).then(() => toast("JSON disalin."), () => { o.select(); toast("Salin manual dari kotak teks."); }); }
+  else if (t.id === "resetBtn") { if (t.dataset.sure) { await Store.reset(); await loadAll(); S.user = null; S.sel = null; S.active = null; S.route = {}; refreshAll(); drawUser(); drawRoute(); toast("Data demo direset."); } else { t.dataset.sure = 1; t.textContent = "Ketuk lagi untuk konfirmasi"; } }
+});
+document.addEventListener("change", async e => {
+  const el = e.target;
+  if (el.dataset.sphoto) { const f = el.files[0]; if (!f) return; try { const data = await compress(f); await saveStation(el.dataset.sphoto, { photo_url: await Store.photo(data, "stations") }); toast("Foto fasilitas disimpan."); } catch (x) { toast(x.message); } }
+});
+document.addEventListener("click", e => { if (!e.target.closest("#moreMenu,#moreBtn")) closeMore(); }, true);
+$("#reportForm").addEventListener("submit", submitReport);
+$("#reviewForm").addEventListener("submit", submitReview);
+$("#trackForm").addEventListener("submit", e => { e.preventDefault(); track($("#trackId").value); });
+$("#dirSearch").addEventListener("input", renderDirectory);
+$("#rvFilter").addEventListener("change", renderReviews);
+$("#rCats").innerHTML = CATS.map((c, i) => `<label><input type="radio" name="rcat" value="${esc(c)}" ${i === 0 ? "" : ""}>${esc(c)}</label>`).join("");
+bindPhoto($("#rPhoto"), $("#rPrev"), $("#rPhotoDel"), rPhoto);
+bindPhoto($("#vPhoto"), $("#vPrev"), null, vPhoto);
+renderStars();
+const simObs = new ResizeObserver(drawSim); simObs.observe($("#simFig"));
+addEventListener("hashchange", route);
+
+(async () => {
+  try { await Store.init(); } catch (e) { console.warn("Supabase gagal, beralih ke Mode Demo:", e); Store = LocalStore; await Store.init(); toast("Database tidak terhubung. Memakai Mode Demo.", 4000); }
+  $("#modeBadge").textContent = Store.kind === "demo" ? "Mode Demo" : "Online";
+  $("#modeBadge").title = Store.kind === "demo" ? "Data tersimpan di browser perangkat ini saja" : "Terhubung ke database";
+  await loadAll(); refreshAll(); route();
+})();
+}
+</script>
+</body>
+</html>
