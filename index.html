@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ITB Water Refill Finder</title>
+<title>RefillNangor</title>
 <meta name="description" content="Temukan lokasi water refill station di kampus ITB Jatinangor: peta interaktif, jarak dari posisi Anda, petunjuk arah jalan kaki, dan informasi jenis fasilitas.">
 <meta name="theme-color" content="#164E41">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -50,35 +50,31 @@ window.WRF_STATIONS = [
   { id: "fti", name: "FTI", type: "gdm",
     desc: "Water refill station berbentuk tabung kerucut berbahan stainless steel, dengan bagian dispenser dan filter di bagian atas. Terletak di area Gedung FTI.",
     photos: [{ f: "fti-1.jpg", page: 3 }, { f: "fti-2.jpg", page: 2 }, { f: "fti-3.jpg", page: 4 }, { f: "fti-4.jpg", page: 5 }],
-    lat: -6.92746, lng: 107.76784, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat: -6.92746, lng: 107.76784, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "al-wasath", name: "Al Wasath", type: "dispenser",
     desc: "Dispenser berwarna putih bermerek Coway yang berada di area Al Wasath.",
     photos: [{ f: "al-wasath-1.jpg", page: 7 }, { f: "al-wasath-2.jpg", page: 8 }],
-    lat: -6.92816, lng: 107.76897, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat: -6.92816, lng: 107.76897, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "plaza-utama", name: "Plaza Utama", type: "igw",
     desc: "Water refill station berbentuk tabung biru dengan pelindung oval di bagian atas dan identitas Water Refill Station di badan alat. Berada di area terbuka Plaza Utama.",
     photos: [{ f: "plaza-utama-1.jpg", page: 12 }, { f: "plaza-utama-2.jpg", page: 10 }, { f: "plaza-utama-3.jpg", page: 11 }, { f: "plaza-utama-4.jpg", page: 13 }, { f: "plaza-utama-5.jpg", page: 14 }],
-    lat: -6.92917, lng: 107.76925, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat: -6.92917, lng: 107.76925, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "koica-dalam", name: "KOICA Dalam", type: "dispenser",
     desc: "Dispenser berwarna putih di area interior gedung KOICA.",
     photos: [{ f: "koica-dalam-1.jpg", page: 18 }, { f: "koica-dalam-2.jpg", page: 16 }, { f: "koica-dalam-3.jpg", page: 17 }],
-    lat: -6.92765, lng: 107.77003, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat: -6.92765, lng: 107.77003, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "koica-luar", name: "KOICA Luar", type: "uf",
     desc: "Water refill station berbentuk tabung vertikal berwarna biru-hijau dengan keran di bagian atas. Berada di area luar gedung KOICA.",
     photos: [{ f: "koica-luar-1.jpg", page: 22 }, { f: "koica-luar-2.jpg", page: 20 }, { f: "koica-luar-3.jpg", page: 21 }],
-    lat: -6.92757, lng: 107.76998, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat: -6.92757, lng: 107.76998, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "gku3", name: "GKU 3", type: "igw",
     desc: "Water refill station berwarna biru dengan pelindung oval di bagian atas. Berada di area GKU 3.",
     photos: [{ f: "gku3-1.jpg", page: 25 }, { f: "gku3-2.jpg", page: 24 }, { f: "gku3-3.jpg", page: 26 }],
-    lat:  -6.92714, lng:  107.77006, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+    lat:  -6.92714, lng:  107.77006, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" },
   { id: "gedung-b", name: "Gedung B", type: "dispenser",
     desc: "Dispenser berwarna hitam-silver di area koridor lantai 2 gedung B.",
     photos: [{ f: "gedung-b-1.jpeg", page: 0 }],
-    lat: -6.92758, lng: 107.76866, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" }
-  /* Templat lokasi baru (mis. Gedung B) — aktifkan setelah ada foto & koordinat:
-  ,{ id: "gedung-b", name: "Gedung B", type: "dispenser", desc: "…",
-    photos: [{ f: "gedung-b-1.jpg", page: 0 }],
-    lat: null, lng: null, coordStatus: "perlu-verifikasi", coordSource: "" } */
+    lat: -6.92758, lng: 107.76866, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi Google Maps" }
 ];
 </script>
 
@@ -217,7 +213,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 </style>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#beranda"><span class="brand-mark"><svg><use href="#i-drop"/></svg></span><span>Water Refill Finder<small>ITB Jatinangor</small></span></a>
+    <a class="brand" href="#beranda"><span class="brand-mark"><svg><use href="#i-drop"/></svg><span>RefillNangor<small>ITB Jatinangor Refill Finder</small></span></a>
     <nav class="toplinks" aria-label="Navigasi utama">
       <a href="#beranda" data-nav="beranda">Beranda</a>
       <a href="#peta" data-nav="peta">Peta</a>
@@ -265,7 +261,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     <div class="wrap">
       <div>
         <p class="eyebrow"><i></i>Kampus ITB Jatinangor</p>
-        <h1>ITB Water Refill Finder</h1>
+        <h1>RefillNangor</h1>
         <p class="tagline">Find. Refill. Repeat.</p>
         <p class="lead">Temukan water refill station di kampus ITB Jatinangor, kenali jenis fasilitasnya, dan dapatkan petunjuk arah jalan kaki dari posisi Anda.</p>
         <div class="hero-cta">
@@ -469,7 +465,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     <div class="rep">
       <div class="card rep-main">
         <h3 style="font-size:22px">Ada water refill yang bermasalah?</h3>
-        <p>ITB Water Refill Finder adalah platform informasi lokasi dan tidak menerima atau memproses laporan. Agar laporan sampai ke pihak yang berwenang, sampaikan langsung melalui e-Facility ITB.</p>
+        <p>RefillNangor adalah platform informasi lokasi dan tidak menerima atau memproses laporan. Agar laporan sampai ke pihak yang berwenang, sampaikan langsung melalui e-Facility ITB.</p>
         <a class="btn btn-y" href="https://e-facility.itb.ac.id/v2/laporan?page=2" target="_blank" rel="noopener noreferrer" data-report-link><svg class="i"><use href="#i-ext"/></svg>Laporkan Masalah</a>
         <p class="ext"><svg class="i" style="width:16px;height:16px"><use href="#i-info"/></svg>Membuka e-facility.itb.ac.id di tab baru.</p>
       </div>
@@ -499,7 +495,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 </style>
 <section class="page" id="p-tentang" data-page="tentang">
   <div class="sec"><div class="wrap">
-    <div class="sec-h"><h2>Tentang ITB Water Refill Finder</h2><p class="muted">Platform informasi untuk menemukan titik isi ulang air minum di kampus ITB Jatinangor.</p></div>
+    <div class="sec-h"><h2>Tentang RefillNangor</h2><p class="muted">Platform informasi untuk menemukan titik isi ulang air minum di kampus ITB Jatinangor.</p></div>
     <div class="about">
       <div class="card"><h3>Apa ini?</h3><p>Website yang mengumpulkan lokasi water refill station di kampus ITB Jatinangor dalam satu peta, lengkap dengan jenis fasilitas, teknologi yang digunakan, dan petunjuk arah jalan kaki.</p></div>
       <div class="card"><h3>Tujuan</h3><ul><li>Memudahkan mahasiswa menemukan titik isi ulang air terdekat.</li><li>Mengenalkan jenis fasilitas dan teknologi di setiap lokasi.</li><li>Mendorong kebiasaan membawa tumbler.</li></ul></div>
@@ -507,7 +503,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     </div>
     <div class="card about-note">
       <h3 style="margin-bottom:8px">Tentang data</h3>
-      <p class="muted" style="margin:0">Jenis fasilitas, teknologi, dan foto berasal dari dokumentasi lapangan tim. Saat ini baru satu titik (GKU 3) yang memiliki koordinat terkonfirmasi dan tampil sebagai marker di peta. Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan. Peta dasar © kontributor <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; rute jalan kaki dihitung oleh OSRM melalui routing.openstreetmap.de (FOSSGIS).</p>
+      <p class="muted" style="margin:0">Jenis fasilitas, teknologi, dan foto berasal dari dokumentasi lapangan tim. Seluruh 7 titik fasilitas yang terdata telah terverifikasi koordinatnya dan tampil sebagai marker di peta. Peta dasar © kontributor <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; rute jalan kaki dihitung oleh OSRM melalui routing.openstreetmap.de (FOSSGIS).</p>
     </div>
   </div></div>
 </section>
@@ -523,7 +519,7 @@ body.mapmode .foot{display:none}
 </style>
 <footer class="foot">
   <div class="wrap">
-    <div><b>ITB Water Refill Finder</b><br>Find. Refill. Repeat. · Kampus ITB Jatinangor</div>
+    <div><b>RefillNangor</b><br>ITB Jatinangor Refill Finder · Find. Refill. Repeat.</div>
     <div><a href="#lapor">Lapor masalah (e-Facility ITB)</a> · <a href="#tentang">Tentang</a><br>Peta © kontributor OpenStreetMap · Rute: OSRM/FOSSGIS</div>
   </div>
 </footer>
@@ -748,11 +744,12 @@ function renderPanel() {
       ${thumbIco(s)}
       <span><span class="st-name">${esc(s.name)}</span><span class="st-meta">${esc(TYPES[s.type].label)}${TYPES[s.type].tech ? " · " + esc(TYPES[s.type].tech) : ""}</span>${distHTML(s)}</span>
       <span class="rank">${u ? "#" + (i + 1) : ""}</span></button>`).join("")}
+    ${off.length > 0 ? `
     <div class="grp"><span>Lokasi perlu verifikasi</span><span>${off.length} lokasi</span></div>
     ${off.map(s => `<button class="st-item off" type="button" data-act="detail" data-id="${esc(s.id)}" aria-current="${S.sel === s.id}">
       ${thumbIco(s)}
       <span><span class="st-name">${esc(s.name)}</span><span class="st-meta">${esc(TYPES[s.type].label)}${TYPES[s.type].tech ? " · " + esc(TYPES[s.type].tech) : ""}</span><span class="dist tiny muted">Belum ada titik di peta (koordinat belum terverifikasi)</span></span><span></span></button>`).join("")}
-    <p class="verify">${ico("i-info", "width:16px;height:16px;margin-top:2px")}<span>Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan.</span></p>`;
+    <p class="verify">${ico("i-info", "width:16px;height:16px;margin-top:2px")}<span>Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan.</span></p>` : ""}`;
 }
 function openDetail(id) {
   S.sel = id; S.view = "detail"; closeCard();
