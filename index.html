@@ -29,12 +29,16 @@ window.WRF_CONFIG = Object.assign({
 }, window.WRF_CONFIG || {});
 
 /* ============================================================
-   DATA FASILITAS
-   - Jenis & teknologi: sesuai data resmi dari tim, jangan diubah.
-   - lat/lng: isi HANYA setelah diverifikasi di lapangan.
-     Lokasi tanpa koordinat tetap tampil di direktori,
-     tapi tidak diberi marker di peta.
-   - photo: path foto asli, mis. "foto/gku3.jpg". Kosong = placeholder.
+   DATA FASILITAS — sumber: dokumentasi foto "water_reff.pdf" (26 hlm)
+   - type: jenis & teknologi (lihat WRF_TYPES). Jangan diubah tanpa data.
+   - photos: foto asli dari PDF. Foto pertama = foto utama.
+     File ada di foto/kartu/ (ukuran kartu) dan foto/besar/ (perbesar).
+     "page" = nomor halaman PDF asal foto, untuk penelusuran.
+   - lat/lng + coordStatus:
+       "terverifikasi"     → tampil sebagai marker di peta.
+       "perlu-verifikasi"  → lat/lng null, TIDAK diberi marker.
+     Setelah survei lapangan: isi lat & lng, ubah coordStatus
+     menjadi "terverifikasi", dan isi coordSource.
    ============================================================ */
 window.WRF_TYPES = {
   dispenser: { label: "Dispenser", tech: "" },
@@ -43,12 +47,38 @@ window.WRF_TYPES = {
   igw: { label: "Water Refill Station", tech: "Teknologi IGW Membran Ultrafiltrasi" }
 };
 window.WRF_STATIONS = [
-  { id: "al-wasath", name: "Kantin Al Wasath", type: "dispenser", lat: null, lng: null, photo: "" },
-  { id: "gedung-b",  name: "Gedung B",         type: "dispenser", lat: null, lng: null, photo: "" },
-  { id: "fti",       name: "Gedung FTI",       type: "gdm",       lat: null, lng: null, photo: "" },
-  { id: "koica",     name: "KOICA",            type: "uf",        lat: null, lng: null, photo: "" },
-  { id: "plaza",     name: "Plaza",            type: "igw",       lat: null, lng: null, photo: "" },
-  { id: "gku3",      name: "GKU 3",            type: "igw",       lat: -6.92714, lng: 107.77006, photo: "" }
+  { id: "fti", name: "FTI", type: "gdm",
+    desc: "Water refill station berbentuk tabung kerucut berbahan stainless steel, dengan bagian dispenser dan filter di bagian atas. Terletak di area Gedung FTI.",
+    photos: [{ f: "fti-1.jpg", page: 3 }, { f: "fti-2.jpg", page: 2 }, { f: "fti-3.jpg", page: 4 }, { f: "fti-4.jpg", page: 5 }],
+    lat: -6.92746, lng: 107.76784, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "al-wasath", name: "Al Wasath", type: "dispenser",
+    desc: "Dispenser berwarna putih bermerek Coway yang berada di area Al Wasath.",
+    photos: [{ f: "al-wasath-1.jpg", page: 7 }, { f: "al-wasath-2.jpg", page: 8 }],
+    lat: -6.92816, lng: 107.76897, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "plaza-utama", name: "Plaza Utama", type: "igw",
+    desc: "Water refill station berbentuk tabung biru dengan pelindung oval di bagian atas dan identitas Water Refill Station di badan alat. Berada di area terbuka Plaza Utama.",
+    photos: [{ f: "plaza-utama-1.jpg", page: 12 }, { f: "plaza-utama-2.jpg", page: 10 }, { f: "plaza-utama-3.jpg", page: 11 }, { f: "plaza-utama-4.jpg", page: 13 }, { f: "plaza-utama-5.jpg", page: 14 }],
+    lat: -6.92917, lng: 107.76925, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "koica-dalam", name: "KOICA Dalam", type: "dispenser",
+    desc: "Dispenser berwarna putih di area interior gedung KOICA.",
+    photos: [{ f: "koica-dalam-1.jpg", page: 18 }, { f: "koica-dalam-2.jpg", page: 16 }, { f: "koica-dalam-3.jpg", page: 17 }],
+    lat: -6.92765, lng: 107.77003, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "koica-luar", name: "KOICA Luar", type: "uf",
+    desc: "Water refill station berbentuk tabung vertikal berwarna biru-hijau dengan keran di bagian atas. Berada di area luar gedung KOICA.",
+    photos: [{ f: "koica-luar-1.jpg", page: 22 }, { f: "koica-luar-2.jpg", page: 20 }, { f: "koica-luar-3.jpg", page: 21 }],
+    lat: -6.92757, lng: 107.76998, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "gku3", name: "GKU 3", type: "igw",
+    desc: "Water refill station berwarna biru dengan pelindung oval di bagian atas. Berada di area GKU 3.",
+    photos: [{ f: "gku3-1.jpg", page: 25 }, { f: "gku3-2.jpg", page: 24 }, { f: "gku3-3.jpg", page: 26 }],
+    lat:  -6.92714, lng:  107.77006, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" },
+  { id: "gedung-b", name: "Gedung B", type: "dispenser",
+    desc: "Dispenser berwarna hitam-silver di area koridor lantai 2 gedung B.",
+    photos: [{ f: "gedung-b-1.jpeg", page: 0 }],
+    lat: -6.92758, lng: 107.76866, coordStatus: "terverifikasi", coordSource: "Koordinat terkonfirmasi tim (website awal)" }
+  /* Templat lokasi baru (mis. Gedung B) — aktifkan setelah ada foto & koordinat:
+  ,{ id: "gedung-b", name: "Gedung B", type: "dispenser", desc: "…",
+    photos: [{ f: "gedung-b-1.jpg", page: 0 }],
+    lat: null, lng: null, coordStatus: "perlu-verifikasi", coordSource: "" } */
 ];
 </script>
 
@@ -103,6 +133,41 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
  repeating-linear-gradient(135deg,#EDF4EE 0 12px,#E6F0E8 12px 24px);overflow:hidden}
 .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ph span{display:grid;justify-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:10px}
+/* Galeri foto (carousel) */
+.gal{position:relative;overflow:hidden;background:#DDE8DF;aspect-ratio:4/5}
+.gal-track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain}
+.gal-track::-webkit-scrollbar{display:none}
+.gal-track button{flex:0 0 100%;height:100%;scroll-snap-align:start;border:0;padding:0;margin:0;background:none;cursor:zoom-in;overflow:hidden}
+.gal-track img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;display:block;transition:transform .5s ease}
+.gal-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--g9);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18);opacity:0;transition:opacity .2s,background .2s}
+.gal-nav svg{width:18px;height:18px}
+.gal-nav.p{left:10px}.gal-nav.n{right:10px}
+.gal:hover .gal-nav,.gal:focus-within .gal-nav{opacity:1}
+.gal-nav:hover{background:#fff}
+.gal-nav[disabled]{opacity:0!important;pointer-events:none}
+@media(hover:none){.gal-nav{opacity:1;width:34px;height:34px}}
+.gal-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.gal-dots i{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.6);transition:width .25s,background .25s;box-shadow:0 0 3px rgba(0,0,0,.3)}
+.gal-dots i.on{width:20px;background:#fff}
+.gal-count{position:absolute;right:10px;bottom:8px;background:rgba(16,48,42,.72);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;pointer-events:none}
+/* Lightbox */
+.lb{position:fixed;inset:0;z-index:4000;background:rgba(8,22,18,.94);display:none;flex-direction:column}
+.lb.on{display:flex;animation:fade .2s ease}
+.lb-top{display:flex;align-items:center;gap:12px;padding:12px 16px;color:#fff}
+.lb-top b{font-family:Poppins,sans-serif;font-size:16px}
+.lb-top span{color:#B9D3C7;font-size:13.5px;flex:1}
+.lb-x{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;display:grid;place-items:center}
+.lb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.lb-track::-webkit-scrollbar{display:none}
+.lb-track figure{flex:0 0 100%;scroll-snap-align:start;margin:0;display:grid;place-items:center;padding:0 12px 12px}
+.lb-track img{max-width:100%;max-height:calc(100dvh - 130px);object-fit:contain;border-radius:10px}
+.lb .gal-nav{opacity:1;background:rgba(255,255,255,.14);color:#fff;width:46px;height:46px}
+.lb .gal-nav:hover{background:rgba(255,255,255,.26)}
+.lb-cap{color:#B9D3C7;font-size:13px;text-align:center;padding:0 16px calc(14px + env(safe-area-inset-bottom))}
+.vpill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.vpill svg{width:14px;height:14px}
+.v-ok{background:#E3F3EA;color:#16603F}
+.v-wait{background:#FFF4D2;color:#6B5310}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -268,7 +333,15 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .pcard{position:absolute;z-index:900;left:14px;bottom:16px;width:min(380px,calc(100% - 28px));display:none;grid-template-columns:92px minmax(0,1fr);gap:14px;padding:12px;background:var(--w);border-radius:18px;box-shadow:var(--sh2);animation:up .22s ease}
 .pcard.on{display:grid}
 @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.pcard .ph{width:92px;height:92px;border-radius:14px}
+.pcard .ph,.pcard .thumb{width:92px;height:92px;border-radius:14px}
+.pcard .thumb{padding:0;border:0;overflow:hidden;cursor:zoom-in;background:#DDE8DF}
+.pcard .thumb img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;display:block;transition:transform .3s}
+.pcard .thumb:hover img{transform:scale(1.06)}
+.st-ico.ph-ico{background:#DDE8DF;overflow:hidden;padding:0}
+.st-ico.ph-ico img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+.st-item.off .st-ico.ph-ico img{filter:saturate(.7)}
+.detail .gal{aspect-ratio:1/1;border-radius:16px;margin:14px 0}
+.detail .desc{margin:8px 0 0;font-size:14.5px;color:var(--mut)}
 .pcard .ph span{font-size:11px;gap:2px}
 .pcard h3{font-size:17px;padding-right:30px}
 .pcard .tbadge{margin-top:6px;font-size:12px;padding:4px 9px}
@@ -350,18 +423,25 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 
 <!-- ============ DIREKTORI ============ -->
 <style>
-.dir{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
-.dcard{overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
-.dcard:hover{transform:translateY(-3px);box-shadow:var(--sh2)}
-.dcard .ph{aspect-ratio:16/10}
-.dcard .onmap{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;background:var(--w);color:var(--g9);font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.dcard .onmap.wait{color:#6B5A10;background:#FFF6D6}
-.dcard .onmap svg{width:14px;height:14px}
-.dcard .bd{padding:18px;display:grid;gap:4px;flex:1;align-content:start}
-.dcard h3{font-size:20px;margin-bottom:6px}
-.dcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding:0 18px 18px}
-.dcard .pending{margin:0 18px 18px;padding:10px 12px;border-radius:12px;background:var(--g0);font-size:13.5px;color:var(--mut)}
-.legend-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.dir{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.dcard{overflow:hidden;display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.dcard:hover{transform:translateY(-5px);box-shadow:0 18px 44px rgba(16,48,42,.16)}
+.dcard:hover .gal-track img{transform:scale(1.05)}
+.dcard .gal{border-radius:var(--r) var(--r) 0 0}
+.dcard .kind{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.dcard .kind svg{width:14px;height:14px}
+.k-station{background:var(--g9);color:#fff}
+.k-dispenser{background:#fff;color:var(--g9)}
+.dcard .bd{padding:18px 20px 6px;display:grid;gap:8px;flex:1;align-content:start}
+.dcard .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.dcard h3{font-size:22px}
+.dcard .desc{margin:2px 0 0;font-size:14.5px;color:var(--mut);line-height:1.55}
+.dcard .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 20px 20px}
+.dcard .acts .btn{transition:background .2s,color .2s,border-color .2s,transform .15s}
+.dcard .acts .btn-l:hover{background:var(--g9);color:#fff;border-color:var(--g9)}
+.dcard .acts .btn-g:hover{background:var(--y);color:var(--g9)}
+.dcard .note{margin:0 20px;font-size:12.5px;color:var(--mut)}
+.legend-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
 </style>
 <section class="page" id="p-direktori" data-page="direktori">
   <div class="sec"><div class="wrap">
@@ -427,7 +507,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     </div>
     <div class="card about-note">
       <h3 style="margin-bottom:8px">Tentang data</h3>
-      <p class="muted" style="margin:0">Jenis fasilitas dan teknologi berasal dari data tim. Saat ini baru satu titik (GKU 3) yang memiliki koordinat terkonfirmasi dan tampil di peta. Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan. Peta dasar © kontributor <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; rute jalan kaki dihitung oleh OSRM melalui routing.openstreetmap.de (FOSSGIS).</p>
+      <p class="muted" style="margin:0">Jenis fasilitas, teknologi, dan foto berasal dari dokumentasi lapangan tim. Saat ini baru satu titik (GKU 3) yang memiliki koordinat terkonfirmasi dan tampil sebagai marker di peta. Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan. Peta dasar © kontributor <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; rute jalan kaki dihitung oleh OSRM melalui routing.openstreetmap.de (FOSSGIS).</p>
     </div>
   </div></div>
 </section>
@@ -447,6 +527,13 @@ body.mapmode .foot{display:none}
     <div><a href="#lapor">Lapor masalah (e-Facility ITB)</a> · <a href="#tentang">Tentang</a><br>Peta © kontributor OpenStreetMap · Rute: OSRM/FOSSGIS</div>
   </div>
 </footer>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+  <div class="lb-top"><div style="flex:1"><b id="lbTitle"></b><br><span id="lbType"></span></div><button class="lb-x" type="button" data-act="lb-close" aria-label="Tutup foto"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="lb-track gal-track-lb" id="lbTrack"></div>
+  <button class="gal-nav p" type="button" data-act="gal-prev" aria-label="Foto sebelumnya"><svg class="i"><use href="#i-back"/></svg></button>
+  <button class="gal-nav n" type="button" data-act="gal-next" aria-label="Foto berikutnya"><svg class="i" style="transform:scaleX(-1)"><use href="#i-back"/></svg></button>
+  <p class="lb-cap" id="lbCap"></p>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -463,9 +550,19 @@ const fmtMin = s => `${Math.max(1, Math.round(s / 60))} mnt`;
 $$("[data-report-link]").forEach(a => a.href = C.reportUrl);
 
 /* ---------- Data ---------- */
-const hasXY = s => s && typeof s.lat === "number" && typeof s.lng === "number";
+const hasXY = s => s && s.coordStatus === "terverifikasi" && typeof s.lat === "number" && typeof s.lng === "number";
+const N = s => (s.photos || []).length;
+const img = (s, i, size = "kartu") => `foto/${size}/${s.photos[i].f}`;
+const kindChip = s => s.type === "dispenser" ? `<span class="kind k-dispenser">${ico("i-drop")}Dispenser</span>` : `<span class="kind k-station">${ico("i-flask")}Water Refill Station</span>`;
+const techBadge = s => `<span class="tbadge t-${s.type}">${ico("i-flask")}${esc(TYPES[s.type].tech.replace(/^Teknologi /, ""))}</span>`;
+const vpill = s => hasXY(s) ? `<span class="vpill v-ok">${ico("i-pin")}Titik terverifikasi</span>` : `<span class="vpill v-wait">${ico("i-info")}Lokasi perlu verifikasi</span>`;
+const gmSearch = s => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + " ITB Jatinangor")}`;
 const typeBadge = s => `<span class="tbadge t-${s.type}">${s.type === "dispenser" ? ico("i-drop") : ico("i-flask")}${esc(TYPES[s.type].label)}</span>`;
 const techLine = s => `<p class="tech">Teknologi: <b>${TYPES[s.type].tech ? esc(TYPES[s.type].tech) : "data belum tersedia"}</b></p>`;
+const gallery = (s, extra = "") => !N(s) ? photoBox(s) : `<div class="gal" data-gal="${esc(s.id)}">${extra}
+  <div class="gal-track">${s.photos.map((p, i) => `<button type="button" data-act="zoom" data-id="${esc(s.id)}" data-i="${i}" aria-label="Perbesar foto ${i + 1} dari ${N(s)}, ${esc(s.name)}"><img src="${img(s, i)}" alt="Foto fasilitas ${esc(s.name)} (${i + 1} dari ${N(s)})" width="720" height="960" ${i ? 'loading="lazy"' : ""} decoding="async"></button>`).join("")}</div>
+  ${N(s) > 1 ? `<button class="gal-nav p" type="button" data-act="gal-prev" aria-label="Foto sebelumnya" disabled>${ico("i-back")}</button><button class="gal-nav n" type="button" data-act="gal-next" aria-label="Foto berikutnya">${ico("i-back", "transform:scaleX(-1)")}</button>
+  <div class="gal-dots" aria-hidden="true">${s.photos.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}<span class="gal-count">1/${N(s)}</span></div>`;
 const photoBox = (s, cls = "") => `<div class="ph ${cls}">${s.photo ? `<img src="${esc(s.photo)}" alt="Foto fasilitas water refill ${esc(s.name)}" loading="lazy">` : `<span>${ico("i-cam", "width:22px;height:22px")}Foto fasilitas belum tersedia</span>`}</div>`;
 const byId = id => STATIONS.find(s => s.id === id);
 
@@ -578,7 +675,7 @@ function openCard(id) {
   const s = byId(id); S.sel = id; drawMarkers();
   const g = straight(s), r = S.route[id];
   const d = r ? `${fmtDist(r.dist)} · ${fmtMin(r.dur)} jalan kaki` : g != null ? `≈ ${fmtDist(g)} garis lurus` : "Aktifkan Lokasi Saya untuk melihat jarak";
-  $("#pcard").innerHTML = `${photoBox(s)}<div><h3>${esc(s.name)}</h3>${typeBadge(s)}<p class="d">${esc(TYPES[s.type].tech || "Teknologi: data belum tersedia")}</p><p class="d">${d}</p></div>
+  $("#pcard").innerHTML = `${N(s) ? `<button class="thumb" type="button" data-act="zoom" data-id="${esc(id)}" data-i="0" aria-label="Perbesar foto ${esc(s.name)}"><img src="${img(s, 0)}" alt="Foto fasilitas ${esc(s.name)}"></button>` : photoBox(s)}<div><h3>${esc(s.name)}</h3>${typeBadge(s)}<p class="d">${esc(TYPES[s.type].tech || "Teknologi: data belum tersedia")}</p><p class="d">${d}</p></div>
     <button class="x" type="button" data-act="close-card" aria-label="Tutup">${ico("i-x")}</button>
     <div class="acts"><button class="btn btn-l btn-sm" type="button" data-act="detail" data-id="${esc(id)}">Lihat Detail</button><button class="btn btn-g btn-sm" type="button" data-act="route" data-id="${esc(id)}">${ico("i-walk")}Arah ke Sini</button></div>`;
   $("#pcard").classList.add("on");
@@ -636,6 +733,7 @@ function distHTML(s) {
   if (g != null) return `<span class="dist"><b>≈ ${fmtDist(g)}</b> garis lurus<br><span class="tiny muted">bukan jarak tempuh; waktu tempuh perlu layanan rute</span></span>`;
   return `<span class="dist tiny muted">Ketuk Lokasi Saya untuk melihat jarak</span>`;
 }
+const thumbIco = s => N(s) ? `<span class="st-ico ph-ico"><img src="${img(s, 0)}" alt="" loading="lazy"></span>` : `<span class="st-ico"><svg><use href="#i-drop"/></svg></span>`;
 function renderPanel() {
   if (S.view === "detail" && S.sel) return renderDetail();
   const u = S.user, onMap = STATIONS.filter(hasXY).sort((a, b) => sortKey(a) - sortKey(b)), off = STATIONS.filter(s => !hasXY(s));
@@ -647,13 +745,13 @@ function renderPanel() {
     <div class="locstate">${loc}</div>${routeMsg}
     <div class="grp"><span>Tampil di peta</span><span>${onMap.length} lokasi</span></div>
     ${onMap.map((s, i) => `<button class="st-item" type="button" data-act="detail" data-id="${esc(s.id)}" aria-current="${S.sel === s.id}">
-      <span class="st-ico"><svg><use href="#i-drop"/></svg></span>
+      ${thumbIco(s)}
       <span><span class="st-name">${esc(s.name)}</span><span class="st-meta">${esc(TYPES[s.type].label)}${TYPES[s.type].tech ? " · " + esc(TYPES[s.type].tech) : ""}</span>${distHTML(s)}</span>
       <span class="rank">${u ? "#" + (i + 1) : ""}</span></button>`).join("")}
-    <div class="grp"><span>Menunggu verifikasi lapangan</span><span>${off.length} lokasi</span></div>
+    <div class="grp"><span>Lokasi perlu verifikasi</span><span>${off.length} lokasi</span></div>
     ${off.map(s => `<button class="st-item off" type="button" data-act="detail" data-id="${esc(s.id)}" aria-current="${S.sel === s.id}">
-      <span class="st-ico"><svg><use href="#i-drop"/></svg></span>
-      <span><span class="st-name">${esc(s.name)}</span><span class="st-meta">${esc(TYPES[s.type].label)}${TYPES[s.type].tech ? " · " + esc(TYPES[s.type].tech) : ""}</span><span class="dist tiny muted">Belum ada titik di peta</span></span><span></span></button>`).join("")}
+      ${thumbIco(s)}
+      <span><span class="st-name">${esc(s.name)}</span><span class="st-meta">${esc(TYPES[s.type].label)}${TYPES[s.type].tech ? " · " + esc(TYPES[s.type].tech) : ""}</span><span class="dist tiny muted">Belum ada titik di peta (koordinat belum terverifikasi)</span></span><span></span></button>`).join("")}
     <p class="verify">${ico("i-info", "width:16px;height:16px;margin-top:2px")}<span>Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan.</span></p>`;
 }
 function openDetail(id) {
@@ -677,9 +775,10 @@ function renderDetail() {
     : `<button class="btn btn-y" type="button" data-act="demo-nav">${ico(S.nav.anim ? "i-stop" : "i-play")}${S.nav.anim ? "Hentikan Simulasi" : "Mulai Navigasi (Simulasi)"}</button>`;
   $("#panel").innerHTML = `<div class="detail">
     <button class="btn btn-l btn-sm" type="button" data-act="back">${ico("i-back")}Semua lokasi</button>
-    ${photoBox(s)}
+    ${gallery(s)}
     <h2>${esc(s.name)}</h2>
-    <div style="margin-top:10px">${typeBadge(s)}</div>${techLine(s)}
+    <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">${typeBadge(s)}${vpill(s)}</div>${techLine(s)}
+    ${s.desc ? `<p class="desc">${esc(s.desc)}</p>` : ""}
     ${hasXY(s) ? `
       <div class="kv"><div><small>Jarak</small><b>${dist}</b></div><div><small>Waktu jalan kaki</small><b>${time}</b></div></div>
       ${basis ? `<p class="tiny muted" style="margin:0 0 8px">Dasar perhitungan: ${basis}.</p>` : ""}
@@ -693,7 +792,8 @@ function renderDetail() {
       </div>
       ${a ? (a.estimate ? `<p class="notice warn tiny" style="margin-top:14px">Layanan rute tidak tersedia. Garis putus-putus hanya menunjukkan arah garis lurus, bukan jalur jalan.</p>`
           : `<h3 style="margin-top:20px">Petunjuk arah</h3><ol class="steplist" id="steplist">${a.steps.map((t, i) => `<li data-i="${i}">${esc(t.text)}</li>`).join("")}</ol>`) : ""}`
-    : `<p class="notice warn" style="margin-top:16px">Titik lokasi ini belum terverifikasi, sehingga belum ditampilkan di peta dan jaraknya belum bisa dihitung. Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan.</p>`}
+    : `<p class="notice warn" style="margin-top:16px"><b>Lokasi perlu verifikasi.</b> Koordinat titik ini belum terkonfirmasi, sehingga belum diberi marker dan jaraknya belum dihitung. Lokasi fasilitas lainnya akan diperbarui secara bertahap setelah proses verifikasi lapangan.</p>
+      <div class="btnrow"><a class="btn btn-l" href="${gmSearch(s)}" target="_blank" rel="noopener noreferrer">${ico("i-ext")}Cari "${esc(s.name)}" di Google Maps</a></div>`}
     <div class="btnrow" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)"><a class="btn btn-l btn-sm" href="${esc(C.reportUrl)}" target="_blank" rel="noopener noreferrer">${ico("i-alert")}Laporkan Masalah</a></div>
     <p class="tiny muted" style="margin:6px 0 0">Pengaduan dilakukan melalui layanan resmi e-Facility ITB (tab baru).</p>
   </div>`;
@@ -764,12 +864,20 @@ function startDemoNav() {
 function renderDirectory() {
   const kinds = Object.keys(TYPES);
   $("#dirLegend").innerHTML = kinds.map(k => { const n = STATIONS.filter(s => s.type === k).length; return `<span class="tbadge t-${k}">${k === "dispenser" ? ico("i-drop") : ico("i-flask")}${esc(TYPES[k].tech ? TYPES[k].tech.replace("Teknologi ", "") : TYPES[k].label)} · ${n}</span>`; }).join("");
-  $("#dirList").innerHTML = STATIONS.map(s => `<article class="card dcard">
-    <div style="position:relative">${photoBox(s)}<span class="onmap${hasXY(s) ? "" : " wait"}">${ico(hasXY(s) ? "i-pin" : "i-info")}${hasXY(s) ? "Tampil di peta" : "Titik peta menyusul"}</span></div>
-    <div class="bd"><h3>${esc(s.name)}</h3><div>${typeBadge(s)}</div>${techLine(s)}
-      ${hasXY(s) && straight(s) != null ? `<p class="tech">Jarak: <b>${S.route[s.id] ? fmtDist(S.route[s.id].dist) + " via jalur" : "≈ " + fmtDist(straight(s)) + " garis lurus"}</b>${S.user?.src === "demo" ? " (DEMO)" : ""}</p>` : ""}</div>
-    ${hasXY(s) ? `<div class="acts"><button class="btn btn-l btn-sm" type="button" data-act="show-map" data-id="${esc(s.id)}">${ico("i-map")}Lihat di Peta</button><button class="btn btn-g btn-sm" type="button" data-act="dir-route" data-id="${esc(s.id)}">${ico("i-walk")}Petunjuk Arah</button></div>`
-      : `<p class="pending">Koordinat lokasi sedang diverifikasi di lapangan. Tombol peta dan petunjuk arah akan aktif setelah titik terkonfirmasi.</p>`}
+  $("#dirList").innerHTML = STATIONS.map(s => `<article class="card dcard" data-card="${esc(s.id)}">
+    ${gallery(s, kindChip(s))}
+    <div class="bd">
+      <div class="row"><h3>${esc(s.name)}</h3>${vpill(s)}</div>
+      ${TYPES[s.type].tech ? `<div>${techBadge(s)}</div>` : techLine(s)}
+      ${s.desc ? `<p class="desc">${esc(s.desc)}</p>` : ""}
+      ${hasXY(s) && straight(s) != null ? `<p class="tech">Jarak: <b>${S.route[s.id] ? fmtDist(S.route[s.id].dist) + " via jalur" : "≈ " + fmtDist(straight(s)) + " garis lurus"}</b>${S.user?.src === "demo" ? " (DEMO)" : ""}</p>` : ""}
+    </div>
+    <div class="acts">
+      <button class="btn btn-l btn-sm" type="button" data-act="show-map" data-id="${esc(s.id)}">${ico("i-map")}Lihat di Peta</button>
+      ${hasXY(s) ? `<button class="btn btn-g btn-sm" type="button" data-act="dir-route" data-id="${esc(s.id)}">${ico("i-walk")}Petunjuk Arah</button>`
+        : `<a class="btn btn-g btn-sm" href="${gmSearch(s)}" target="_blank" rel="noopener noreferrer">${ico("i-ext")}Petunjuk Arah</a>`}
+    </div>
+    ${hasXY(s) ? "" : `<p class="note" style="margin:-8px 20px 18px">Titik belum terverifikasi: Petunjuk Arah membuka pencarian Google Maps.</p>`}
   </article>`).join("");
 }
 function renderHome() {
@@ -796,10 +904,43 @@ document.addEventListener("click", e => {
     case "route-demo": S.wantRoute = id; startDemo(); break;
     case "nav": startNav(); break;
     case "demo-nav": startDemoNav(); break;
-    case "show-map": location.hash = "#peta"; setTimeout(() => { S.view = "list"; openCard(id); if (S.map) S.map.setView([byId(id).lat, byId(id).lng], 18); }, 80); break;
+    case "show-map": location.hash = "#peta"; setTimeout(() => { if (hasXY(byId(id))) { S.view = "list"; openCard(id); if (S.map) S.map.setView([byId(id).lat, byId(id).lng], 18); } else { if (S.map) S.map.setView(C.campusCenter, C.campusZoom); openDetail(id); } }, 80); break;
+    case "zoom": openLB(id, +t.dataset.i); break;
+    case "gal-prev": case "gal-next": { const tr = t.closest(".gal,.lb").querySelector(".gal-track,.lb-track"); tr.scrollBy({ left: (t.dataset.act === "gal-next" ? 1 : -1) * tr.clientWidth }); break; }
+    case "lb-close": closeLB(); break;
     case "dir-route": location.hash = "#peta"; setTimeout(() => showRoute(id), 80); break;
   }
 });
+/* ---------- Galeri & lightbox ---------- */
+function syncGal(tr) {
+  const box = tr.closest(".gal,.lb"), n = tr.children.length, i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  if (!box || !n || (box.classList.contains("lb") && !box.classList.contains("on"))) return;
+  $$(".gal-dots i", box).forEach((d, k) => d.classList.toggle("on", k === i));
+  const c = $(".gal-count", box); if (c) c.textContent = `${i + 1}/${n}`;
+  const pv = $(":scope > .gal-nav.p", box), nx = $(":scope > .gal-nav.n", box); if (pv) pv.disabled = i <= 0; if (nx) nx.disabled = i >= n - 1;
+  if (box.classList.contains("lb")) { const s = byId(box.dataset.id); $("#lbCap").textContent = `Foto ${i + 1} dari ${n} · ${s.name} · dokumentasi halaman ${s.photos[i].page} PDF`; }
+}
+document.addEventListener("scroll", e => { const tr = e.target; if (tr.classList && (tr.classList.contains("gal-track") || tr.classList.contains("lb-track"))) { cancelAnimationFrame(tr._r); tr._r = requestAnimationFrame(() => syncGal(tr)); } }, true);
+let lbReturn = null;
+function openLB(id, i) {
+  const s = byId(id); if (!N(s)) return;
+  const lb = $("#lb"); lb.dataset.id = id; lbReturn = document.activeElement;
+  $("#lbTitle").textContent = s.name;
+  $("#lbType").textContent = TYPES[s.type].tech ? `${TYPES[s.type].label} · ${TYPES[s.type].tech}` : TYPES[s.type].label;
+  const tr = $("#lbTrack");
+  tr.innerHTML = s.photos.map((p, k) => `<figure><img src="${img(s, k, "besar")}" alt="Foto fasilitas ${esc(s.name)} (${k + 1} dari ${N(s)})" ${k === i ? "" : 'loading="lazy"'}></figure>`).join("");
+  $$(".lb > .gal-nav", lb).forEach(b => b.hidden = N(s) < 2);
+  lb.classList.add("on"); document.body.style.overflow = "hidden";
+  tr.style.scrollBehavior = "auto"; tr.scrollLeft = i * tr.clientWidth; tr.style.scrollBehavior = "";
+  syncGal(tr); $("#lb .lb-x").focus();
+}
+function closeLB() { $("#lb").classList.remove("on"); document.body.style.overflow = ""; $("#lbTrack").innerHTML = ""; lbReturn?.focus?.(); }
+document.addEventListener("keydown", e => {
+  if (!$("#lb").classList.contains("on")) return;
+  if (e.key === "Escape") closeLB();
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const tr = $("#lbTrack"); tr.scrollBy({ left: (e.key === "ArrowRight" ? 1 : -1) * tr.clientWidth }); }
+});
+addEventListener("resize", () => $$(".gal-track,.lb-track").forEach(syncGal));
 addEventListener("hashchange", () => { route(); if (S.autoLocate && location.hash === "#peta") { S.autoLocate = false; locate(); } });
 
 renderHome(); renderAll(); route();
