@@ -193,11 +193,12 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 <!-- ============ NAVBAR ============ -->
 <style>
 .top{position:sticky;top:0;z-index:1500;background:var(--g9);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.06)}
-.top .wrap{display:flex;align-items:center;gap:20px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-family:Poppins,sans-serif;font-weight:700;font-size:17px;white-space:nowrap}
-.brand-mark{width:36px;height:36px;border-radius:12px;background:var(--y);display:grid;place-items:center}
+.top .wrap{display:flex;align-items:center;gap:20px;min-height:64px;padding:10px max(4.5vw,18px)}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;flex:0 0 auto;margin-right:auto}
+.brand-mark{flex:0 0 36px;width:36px;height:36px;border-radius:12px;background:var(--y);display:grid;place-items:center}
 .brand-mark svg{width:20px;height:20px;fill:var(--g9);stroke:none}
-.brand small{display:block;font:600 11px "Plus Jakarta Sans",sans-serif;color:#A9D2B8;letter-spacing:.02em}
+.brand-text{display:flex;flex-direction:column;justify-content:center;font-family:Poppins,sans-serif;font-weight:700;font-size:17px;line-height:1.15;white-space:nowrap}
+.brand-text small{display:block;font:600 11px "Plus Jakarta Sans",sans-serif;color:#A9D2B8;letter-spacing:.02em;line-height:1.15;white-space:nowrap}
 .toplinks{display:flex;gap:4px;margin-left:auto}
 .toplinks a{color:#D2E7DA;text-decoration:none;padding:9px 14px;border-radius:12px;font-weight:600;font-size:15px;white-space:nowrap;transition:background .15s}
 .toplinks a:hover{background:rgba(255,255,255,.08);color:#fff}
@@ -213,7 +214,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 </style>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#beranda"><span class="brand-mark"><svg><use href="#i-drop"/></svg><span>RefillNangor<small>ITB Jatinangor</small></span></a>
+    <a class="brand" href="#beranda"><span class="brand-mark"><svg><use href="#i-drop"/></svg></span><span class="brand-text">RefillNangor<small>ITB Jatinangor</small></span></a>
     <nav class="toplinks" aria-label="Navigasi utama">
       <a href="#beranda" data-nav="beranda">Beranda</a>
       <a href="#peta" data-nav="peta">Peta</a>
